@@ -13,6 +13,13 @@ return new class extends Migration
     {
         Schema::create('blister_inserts', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('product_id')->constrained('products')->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->string('no_batch')->unique();
+            $table->date('tanggal_produksi');
+            $table->string('operator_moulding');
+            $table->integer('qty_pass');
+            $table->integer('qty_ng')->default(0);
             $table->timestamps();
         });
     }

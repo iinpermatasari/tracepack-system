@@ -13,6 +13,9 @@ return new class extends Migration
     {
         Schema::create('ng_details', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('blister_insert_id')->constrained('blister_inserts')->cascadeOnDelete();
+            $table->string('jenis_ng');
+            $table->integer('jumlah_ng');
             $table->timestamps();
         });
     }
