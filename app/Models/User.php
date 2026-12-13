@@ -29,4 +29,14 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+    
+    public function blisterInserts()
+    {
+        return $this->hasMany(BlisterInsert::class);
+    }
+
+    public function boxes()
+    {
+        return $this->hasMany(Box::class);
+    }
 }
