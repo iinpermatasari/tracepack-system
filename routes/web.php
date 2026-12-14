@@ -1,7 +1,24 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+// 1. Jalur Autentikasi (Bisa diakses sebelum login)
+Route::get('/', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// 2. Ruang Kerja Operator 1 (Blister Insert & NG)
+Route::middleware(['auth', 'role:operator_1'])->prefix('operator-1')->name('operator1.')->group(function () {
+    Route::get('/dashboard', fn () => view('dashboard.operator1'))->name('dashboard');
+});
+
+// 3. Ruang Kerja Operator 2 (Packing Box & Cetak Label)
+Route::middleware(['auth', 'role:operator_2'])->prefix('operator-2')->name('operator2.')->group(function () {
+    Route::get('/dashboard', fn () => view('dashboard.operator2'))->name('dashboard');
+});
+
+// 4. Ruang Kerja Supervisor (Monitoring, Traceability & Laporan)
+Route::middleware(['auth', 'role:supervisor'])->prefix('supervisor')->name('supervisor.')->group(function () {
+    Route::get('/dashboard', fn () => view('dashboard.supervisor'))->name('dashboard');
 });
