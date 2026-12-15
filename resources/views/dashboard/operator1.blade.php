@@ -40,9 +40,9 @@
                             <label for="product_id" class="form-label fw-semibold small">Nama Produk (Dept. 4) <span class="text-danger">*</span></label>
                             <select name="product_id" id="product_id" class="form-select" required>
                                 <option value="" selected disabled>-- Pilih Produk &amp; Ukuran --</option>
-                                @foreach ($products as$product)
+                                @foreach ($products as $product)
                                     <option value="{{ $product->id }}" {{ old('product_id') == $product->id ? 'selected' : '' }}>
-                                        {{ $product->nama_produk }} ({{$product->jenis_blister }})
+                                        {{ $product->nama_produk }} ({{ $product->jenis_blister }})
                                     </option>
                                 @endforeach
                             </select>
@@ -145,9 +145,9 @@
                                 </tr>
                             </thead>
                             <tbody class="small">
-                                @forelse ($riwayatBlister as$item)
+                                @forelse ($riwayatBlister as $item)
                                     @php
-                                        $totalNg =$item->ngDetails->sum('qty_ng');
+                                        $totalNg = $item->ngDetails->sum('qty_ng');
                                     @endphp
                                     <tr>
                                         <td class="ps-3 fw-bold text-nipro">{{ $item->batch_number }}</td>
@@ -192,3 +192,9 @@
                                 @endforelse
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
