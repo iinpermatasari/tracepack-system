@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Operator1Controller;
 use Illuminate\Support\Facades\Route;
 
 // 1. Jalur Autentikasi (Bisa diakses sebelum login)
@@ -10,7 +11,8 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // 2. Ruang Kerja Operator 1 (Blister Insert & NG)
 Route::middleware(['auth', 'role:operator_1'])->prefix('operator-1')->name('operator1.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard.operator1'))->name('dashboard');
+    Route::get('/dashboard', [Operator1Controller::class, 'index'])->name('dashboard');
+    Route::post('/blister', [Operator1Controller::class, 'store'])->name('blister.store');
 });
 
 // 3. Ruang Kerja Operator 2 (Packing Box & Cetak Label)
