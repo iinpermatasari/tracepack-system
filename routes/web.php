@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Operator1Controller;
+use App\Http\Controllers\Operator2Controller;
 use Illuminate\Support\Facades\Route;
 
 // 1. Jalur Autentikasi (Bisa diakses sebelum login)
@@ -17,7 +18,9 @@ Route::middleware(['auth', 'role:operator_1'])->prefix('operator-1')->name('oper
 
 // 3. Ruang Kerja Operator 2 (Packing Box & Cetak Label)
 Route::middleware(['auth', 'role:operator_2'])->prefix('operator-2')->name('operator2.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard.operator2'))->name('dashboard');
+    Route::get('/dashboard', [Operator2Controller::class, 'index'])->name('dashboard');
+    Route::post('/boxes', [Operator2Controller::class, 'store'])->name('boxes.store');
+    Route::get('/boxes/{box}/label', [Operator2Controller::class, 'label'])->name('boxes.label');
 });
 
 // 4. Ruang Kerja Supervisor (Monitoring, Traceability & Laporan)

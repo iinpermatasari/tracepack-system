@@ -14,6 +14,13 @@ class Box extends Model
         'status_box',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'tanggal_packing' => 'date',
+        ];
+    }
+
     public function blisterInsert()
     {
         return $this->belongsTo(BlisterInsert::class);
