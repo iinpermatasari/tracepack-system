@@ -48,36 +48,47 @@
                             </select>
                         </div>
 
-                        <!-- Nomor Batch & Shift -->
+                        <!-- Nomor Batch & Tanggal Produksi -->
                         <div class="row g-2 mb-3">
                             <div class="col-7">
-                                <label for="batch_number" class="form-label fw-semibold small">Nomor Batch / Lot <span class="text-danger">*</span></label>
+                                <label for="no_batch" class="form-label fw-semibold small">Nomor Batch / Lot <span class="text-danger">*</span></label>
                                 <input type="text"
-                                       name="batch_number"
-                                       id="batch_number"
+                                       name="no_batch"
+                                       id="no_batch"
                                        class="form-control text-uppercase"
-                                       value="{{ old('batch_number') }}"
+                                       value="{{ old('no_batch') }}"
                                        placeholder="Cth: 26L15A"
                                        required>
                             </div>
                             <div class="col-5">
-                                <label for="shift" class="form-label fw-semibold small">Shift <span class="text-danger">*</span></label>
-                                <select name="shift" id="shift" class="form-select" required>
-                                    <option value="1" {{ old('shift') == '1' ? 'selected' : '' }}>Shift 1</option>
-                                    <option value="2" {{ old('shift') == '2' ? 'selected' : '' }}>Shift 2</option>
-                                    <option value="3" {{ old('shift') == '3' ? 'selected' : '' }}>Shift 3</option>
-                                </select>
+                                <label for="tanggal_produksi" class="form-label fw-semibold small">Tanggal Produksi <span class="text-danger">*</span></label>
+                                <input type="date"
+                                       name="tanggal_produksi"
+                                       id="tanggal_produksi"
+                                       class="form-control"
+                                       value="{{ old('tanggal_produksi', today()->toDateString()) }}"
+                                       required>
                             </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="operator_moulding" class="form-label fw-semibold small">Operator Moulding</label>
+                            <input type="text"
+                                   id="operator_moulding"
+                                   class="form-control"
+                                   value="{{ auth()->user()->name }}"
+                                   readonly>
+                            <div class="form-text">Nama operator mengikuti akun yang sedang masuk.</div>
                         </div>
 
                         <!-- Jumlah OK -->
                         <div class="mb-3">
-                            <label for="qty_ok" class="form-label fw-semibold small">Jumlah Hasil Bagus / OK (Pcs) <span class="text-danger">*</span></label>
+                            <label for="qty_pass" class="form-label fw-semibold small">Jumlah Hasil Bagus / OK (Pcs) <span class="text-danger">*</span></label>
                             <input type="number"
-                                   name="qty_ok"
-                                   id="qty_ok"
+                                   name="qty_pass"
+                                   id="qty_pass"
                                    class="form-control"
-                                   value="{{ old('qty_ok') }}"
+                                   value="{{ old('qty_pass') }}"
                                    min="1"
                                    placeholder="Masukkan total pcs OK"
                                    required>
@@ -138,29 +149,24 @@
                                 <tr>
                                     <th class="ps-3">Batch / Lot</th>
                                     <th>Produk</th>
-                                    <th class="text-center">Shift</th>
+                                    <th>Tanggal Produksi</th>
                                     <th class="text-end">Qty OK</th>
                                     <th class="text-end">Qty NG</th>
-                                    <th class="text-center pe-3">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="small">
                                 @forelse ($riwayatBlister as $item)
                                     @php
-                                        $totalNg = $item->ngDetails->sum('qty_ng');
+                                        $totalNg = $item->ngDetails->sum('jumlah_ng');
                                     @endphp
                                     <tr>
-                                        <td class="ps-3 fw-bold text-nipro">{{ $item->batch_number }}</td>
+                                        <td class="ps-3 fw-bold text-nipro">{{ $item->no_batch }}</td>
                                         <td>
                                             <div class="fw-semibold text-dark">{{ $item->product->nama_produk }}</div>
-                                            <div class="text-muted" style="font-size: 0.75rem;">
-                                                {{ $item->created_at->format('d/m/Y H:i') }}
-                                            </div>
+                                            <div class="text-muted" style="font-size: 0.75rem;">{{ $item->operator_moulding }}</div>
                                         </td>
-                                        <td class="text-center">
-                                            <span class="badge bg-secondary-subtle text-dark">S{{ $item->shift }}</span>
-                                        </td>
-                                        <td class="text-end fw-bold text-success">{{ number_format($item->qty_ok) }}</td>
+                                        <td>{{ $item->tanggal_produksi }}</td>
+                                        <td class="text-end fw-bold text-success">{{ number_format($item->qty_pass) }}</td>
                                         <td class="text-end">
                                             @if ($totalNg > 0)
                                                 <span class="text-danger fw-semibold" title="{{ $item->ngDetails->pluck('jenis_ng')->join(', ') }}">
@@ -170,21 +176,10 @@
                                                 <span class="text-muted">0</span>
                                             @endif
                                         </td>
-                                        <td class="text-center pe-3">
-                                            @if ($item->status === 'ready_to_pack')
-                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                                    Siap Packing
-                                                </span>
-                                            @else
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                                    Selesai
-                                                </span>
-                                            @endif
-                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6" class="text-center text-muted py-5">
+                                        <td colspan="5" class="text-center text-muted py-5">
                                             <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
                                             Belum ada data produksi blister yang diinput.
                                         </td>
