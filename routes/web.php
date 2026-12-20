@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Operator1Controller;
 use App\Http\Controllers\Operator2Controller;
+use App\Http\Controllers\SupervisorController;
 use Illuminate\Support\Facades\Route;
 
 // 1. Jalur Autentikasi (Bisa diakses sebelum login)
@@ -25,5 +26,7 @@ Route::middleware(['auth', 'role:operator_2'])->prefix('operator-2')->name('oper
 
 // 4. Ruang Kerja Supervisor (Monitoring, Traceability & Laporan)
 Route::middleware(['auth', 'role:supervisor'])->prefix('supervisor')->name('supervisor.')->group(function () {
-    Route::get('/dashboard', fn () => view('dashboard.supervisor'))->name('dashboard');
+    Route::get('/dashboard', [SupervisorController::class, 'index'])->name('dashboard');
+    Route::get('/batches/{batch}', [SupervisorController::class, 'show'])->name('batches.show');
+    Route::get('/report', [SupervisorController::class, 'export'])->name('report');
 });

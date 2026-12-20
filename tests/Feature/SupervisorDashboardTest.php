@@ -1,0 +1,214 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BlisterInsert;
+use App\Models\Box;
+use App\Models\NgDetail;
+use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class SupervisorDashboardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_supervisor_can_filter_batches_by_search_date_and_box_status(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $matchingBatch = $this->createBatch($operator, 'LOT-MATCH', '2026-12-15', 100, 2);
+        $this->createBox($packingOperator, $matchingBatch, '2026-12-15', 50, 'Rework');
+        $otherBatch = $this->createBatch($operator, 'LOT-OLD', '2026-12-14', 80, 3);
+        $this->createBox($packingOperator, $otherBatch, '2026-12-14', 50, 'OK');
+
+        $response = $this->actingAs($supervisor)->get(route('supervisor.dashboard', [
+            'q' => 'LOT-',
+            'from' => '2026-12-15',
+            'to' => '2026-12-15',
+            'status' => 'Rework',
+        ]));
+
+        $response->assertOk()
+            ->assertSee('LOT-MATCH')
+            ->assertDontSee('LOT-OLD')
+            ->assertViewHas(
+                'batches',
+                fn ($batches): bool => $batches->total() === 1
+                    && $batches->first()->id === $matchingBatch->id,
+            )
+            ->assertViewHas('summary', [
+                'batch_count' => 2,
+                'qty_pass' => 180,
+                'qty_ng' => 5,
+                'box_count' => 2,
+            ]);
+    }
+
+    public function test_supervisor_can_view_a_batch_trace_with_box_and_ng_details(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $batch = $this->createBatch(
+            $operator,
+            'LOT-TRACE',
+            '2026-12-15',
+            100,
+            2,
+            '<script>alert(1)</script>',
+        );
+        NgDetail::create([
+            'blister_insert_id' => $batch->id,
+            'jenis_ng' => 'Seal Bocor / Terbuka',
+            'jumlah_ng' => 2,
+        ]);
+        $this->createBox($packingOperator, $batch, '2026-12-16', 40, 'Rework');
+
+        $response = $this->actingAs($supervisor)
+            ->get(route('supervisor.batches.show', $batch));
+
+        $response->assertOk()
+            ->assertSee('LOT-TRACE')
+            ->assertSee('Seal Bocor / Terbuka')
+            ->assertSee('Operator operator_2')
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertViewHas('packedPcs', 40)
+            ->assertViewHas('remainingPcs', 60);
+    }
+
+    public function test_supervisor_can_export_a_filtered_streamed_csv_safely(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $batchWithoutBox = $this->createBatch($operator, 'CSV-EMPTY', '2026-12-15', 60, 2);
+        $batchWithoutBox->update(['operator_moulding' => '=1+1']);
+        $batchWithBox = $this->createBatch($operator, 'CSV-BOX', '2026-12-16', 70);
+        $this->createBox($packingOperator, $batchWithBox, '2026-12-16', 50, 'Rework');
+        $this->createBatch($operator, 'EXCLUDED', '2026-12-16', 30);
+
+        $response = $this->actingAs($supervisor)->get(route('supervisor.report', ['q' => 'CSV-']));
+
+        $response->assertStreamed()
+            ->assertDownload('tracepack-supervisor-20261220.csv')
+            ->assertStreamedContent(
+                "Batch,Produk,\"Tanggal produksi\",\"Operator moulding\",\"Qty OK\",\"Qty NG\",\"ID box\",\"Tanggal packing\",\"Qty per box\",\"Status box\",\"Operator packing\"\n"
+                ."CSV-EMPTY,\"AVF Needle 16G\",2026-12-15,'=1+1,60,2,,,,,\n"
+                .'CSV-BOX,"AVF Needle 16G",2026-12-16,"Operator operator_1",70,0,1,2026-12-16,50,Rework,"Operator operator_2"'."\n",
+            );
+    }
+
+    public function test_supervisor_can_find_a_batch_by_box_id(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'LOT-BOX-ID', '2026-12-15', 100);
+        $batch->update(['operator_moulding' => 'Moulding A']);
+        $batch->product->update(['nama_produk' => 'Widget A']);
+        $this->createBox($packingOperator, $batch, '2026-12-15', 50, 'OK');
+
+        $response = $this->actingAs($supervisor)
+            ->get(route('supervisor.dashboard', ['q' => '1']));
+
+        $response->assertOk()
+            ->assertSee('LOT-BOX-ID')
+            ->assertViewHas(
+                'batches',
+                fn ($batches): bool => $batches->total() === 1
+                    && $batches->first()->id === $batch->id,
+            );
+    }
+
+    public function test_supervisor_cannot_filter_with_a_reversed_production_date_range(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+
+        $this->actingAs($supervisor)
+            ->get(route('supervisor.dashboard', [
+                'from' => '2026-12-16',
+                'to' => '2026-12-15',
+            ]))
+            ->assertSessionHasErrors('to');
+    }
+
+    public function test_guest_is_redirected_from_supervisor_dashboard(): void
+    {
+        $this->get(route('supervisor.dashboard'))
+            ->assertRedirect(route('login'));
+    }
+
+    #[DataProvider('nonSupervisorRoles')]
+    public function test_non_supervisors_are_forbidden_from_supervisor_dashboard(string $role): void
+    {
+        $this->actingAs($this->createUser($role))
+            ->get(route('supervisor.dashboard'))
+            ->assertForbidden();
+    }
+
+    public static function nonSupervisorRoles(): array
+    {
+        return [
+            'operator 1' => ['operator_1'],
+            'operator 2' => ['operator_2'],
+        ];
+    }
+
+    private function createUser(string $role): User
+    {
+        return User::unguarded(fn (): User => User::create([
+            'name' => 'Operator '.$role,
+            'username' => $role,
+            'email' => $role.'@example.com',
+            'password' => 'password123',
+            'role' => $role,
+        ]));
+    }
+
+    private function createBatch(
+        User $operator,
+        string $batchNumber,
+        string $productionDate,
+        int $qtyPass,
+        int $qtyNg = 0,
+        string $productName = 'AVF Needle 16G',
+    ): BlisterInsert {
+        $product = Product::create([
+            'nama_produk' => $productName,
+            'jenis_blister' => 'Blister Single Pack',
+            'target_pcs_per_box' => 50,
+        ]);
+
+        return BlisterInsert::create([
+            'user_id' => $operator->id,
+            'product_id' => $product->id,
+            'no_batch' => $batchNumber,
+            'tanggal_produksi' => $productionDate,
+            'operator_moulding' => 'Operator '.$operator->role,
+            'qty_pass' => $qtyPass,
+            'qty_ng' => $qtyNg,
+        ]);
+    }
+
+    private function createBox(
+        User $operator,
+        BlisterInsert $batch,
+        string $packingDate,
+        int $quantity,
+        string $status,
+    ): Box {
+        return Box::create([
+            'blister_insert_id' => $batch->id,
+            'user_id' => $operator->id,
+            'tanggal_packing' => $packingDate,
+            'total_pcs_box' => $quantity,
+            'status_box' => $status,
+        ]);
+    }
+}
