@@ -17,7 +17,7 @@ class Operator1Controller extends Controller
     {
         $products = Product::orderBy('nama_produk')->get();
 
-        $riwayatBlister = BlisterInsert::with(['product', 'ngDetails'])
+        $riwayatBlister = BlisterInsert::with(['product', 'user', 'ngDetails'])
             ->where('user_id', Auth::id())
             ->latest()
             ->take(10)
@@ -32,6 +32,7 @@ class Operator1Controller extends Controller
             'product_id' => ['required', 'exists:products,id'],
             'no_batch' => ['required', 'string', 'max:50', 'unique:blister_inserts,no_batch'],
             'tanggal_produksi' => ['required', 'date'],
+            'operator_moulding' => ['required', 'string', 'max:255'],
             'qty_pass' => ['required', 'integer', 'min:1'],
             'jenis_ng' => ['nullable', 'string', 'max:100'],
             'qty_ng' => ['nullable', 'integer', 'min:0'],
@@ -43,7 +44,7 @@ class Operator1Controller extends Controller
                 'product_id' => $validated['product_id'],
                 'no_batch' => strtoupper($validated['no_batch']),
                 'tanggal_produksi' => $validated['tanggal_produksi'],
-                'operator_moulding' => Auth::user()->name,
+                'operator_moulding' => $validated['operator_moulding'],
                 'qty_pass' => $validated['qty_pass'],
                 'qty_ng' => $validated['qty_ng'] ?? 0,
             ]);

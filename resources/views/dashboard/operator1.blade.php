@@ -5,7 +5,7 @@
 @section('nav-menu')
     <li class="nav-item">
         <a class="nav-link active fw-semibold text-nipro" href="{{ route('operator1.dashboard') }}">
-            <i class="bi bi-cpu me-1"></i> Station 1: Blistering &amp; NG
+            <i class="bi bi-cpu me-1"></i> Station 1: Blistering
         </a>
     </li>
 @endsection
@@ -71,14 +71,26 @@
                             </div>
                         </div>
 
-                        <div class="mb-3">
-                            <label for="operator_moulding" class="form-label fw-semibold small">Operator Moulding</label>
-                            <input type="text"
-                                   id="operator_moulding"
-                                   class="form-control"
-                                   value="{{ auth()->user()->name }}"
-                                   readonly>
-                            <div class="form-text">Nama operator mengikuti akun yang sedang masuk.</div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label for="operator_blister" class="form-label fw-semibold small">Operator Blister</label>
+                                <input type="text"
+                                       id="operator_blister"
+                                       class="form-control bg-light"
+                                       value="{{ Auth::user()->name }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="operator_moulding" class="form-label fw-semibold small">
+                                    Operator Moulding <span class="text-danger">*</span>
+                                </label>
+                                <input type="text"
+                                       name="operator_moulding"
+                                       id="operator_moulding"
+                                       class="form-control"
+                                       value="{{ old('operator_moulding') }}"
+                                       placeholder="Masukkan nama operator moulding"
+                                       required>
+                            </div>
                         </div>
 
                         <!-- Jumlah OK -->
@@ -163,9 +175,14 @@
                                         <td class="ps-3 fw-bold text-nipro">{{ $item->no_batch }}</td>
                                         <td>
                                             <div class="fw-semibold text-dark">{{ $item->product->nama_produk }}</div>
-                                            <div class="text-muted" style="font-size: 0.75rem;">{{ $item->operator_moulding }}</div>
+                                            <div class="text-muted" style="font-size: 0.75rem;">
+                                                Op. Blister: {{ $item->user->name }}
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.75rem;">
+                                                Op. Moulding: {{ $item->operator_moulding }}
+                                            </div>
                                         </td>
-                                        <td>{{ $item->tanggal_produksi }}</td>
+                                        <td>{{ \Carbon\Carbon::parse($item->tanggal_produksi)->format('d/m/Y') }}</td>
                                         <td class="text-end fw-bold text-success">{{ number_format($item->qty_pass) }}</td>
                                         <td class="text-end">
                                             @if ($totalNg > 0)
