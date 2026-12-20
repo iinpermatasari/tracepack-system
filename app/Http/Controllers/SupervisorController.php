@@ -15,7 +15,10 @@ class SupervisorController extends Controller
     {
         $filters = $this->validatedFilters($request);
         $batches = $this->filteredBatches($filters)
-            ->with('product:id,nama_produk')
+            ->with([
+                'product:id,nama_produk',
+                'user:id,name',
+            ])
             ->withCount([
                 'boxes',
                 'boxes as ok_boxes_count' => function (Builder $query): void {
@@ -43,7 +46,7 @@ class SupervisorController extends Controller
 
     public function show(BlisterInsert $batch): View
     {
-        $batch->load(['product', 'ngDetails', 'boxes.user']);
+        $batch->load(['product', 'user', 'ngDetails', 'boxes.user']);
         $packedPcs = $batch->boxes->sum('total_pcs_box');
 
         return view('dashboard.supervisor-batch', [

@@ -10,6 +10,44 @@
     </li>
 @endsection
 
+@push('styles')
+    <style>
+        .trace-timeline {
+            position: relative;
+            padding-left: 3.25rem;
+        }
+
+        .trace-timeline::before {
+            position: absolute;
+            top: 1rem;
+            bottom: 1rem;
+            left: 15px;
+            width: 2px;
+            background: #dee2e6;
+            content: "";
+        }
+
+        .trace-timeline__step {
+            position: relative;
+        }
+
+        .trace-timeline__number {
+            position: absolute;
+            top: 1rem;
+            left: -3.25rem;
+            z-index: 1;
+            display: grid;
+            width: 2rem;
+            height: 2rem;
+            place-items: center;
+            border-radius: 50%;
+            background: #004397;
+            color: #ffffff;
+            font-weight: 700;
+        }
+    </style>
+@endpush
+
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
         <div>
@@ -24,117 +62,109 @@
         </a>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100">
+    <div class="trace-timeline">
+        <section class="trace-timeline__step mb-4" aria-labelledby="moulding-heading">
+            <span class="trace-timeline__number" aria-hidden="true">1</span>
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 id="moulding-heading" class="fw-bold text-nipro mb-0">Tahap 1: Moulding</h5>
+                </div>
                 <div class="card-body">
-                    <div class="small text-muted">Tanggal produksi</div>
-                    <div class="fw-semibold mt-1">{{ $batch->tanggal_produksi }}</div>
+                    <div class="small text-muted mb-1">Tanggal produksi</div>
+                    <div class="fw-semibold mb-3">
+                        {{ \Carbon\Carbon::parse($batch->tanggal_produksi)->format('d/m/Y') }}
+                    </div>
+                    <div class="small text-muted mb-1">Operator Moulding</div>
+                    <div class="fw-semibold">{{ ucwords(strtolower($batch->operator_moulding)) }}</div>
                 </div>
             </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted">Operator moulding</div>
-                    <div class="fw-semibold mt-1">{{ $batch->operator_moulding }}</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted">Hasil OK</div>
-                    <div class="fs-5 fw-bold text-success mt-1">{{ number_format($batch->qty_pass) }} pcs</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted">Hasil NG</div>
-                    <div class="fs-5 fw-bold text-danger mt-1">{{ number_format($batch->qty_ng) }} pcs</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-2">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="small text-muted">Sisa belum packing</div>
-                    <div class="fs-5 fw-bold text-dark mt-1">{{ number_format($remainingPcs) }} pcs</div>
-                </div>
-            </div>
-        </div>
-    </div>
+        </section>
 
-    <section class="card border-0 shadow-sm mb-4" aria-labelledby="boxes-heading">
-        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between gap-2">
-            <h5 id="boxes-heading" class="fw-bold text-nipro mb-0">Riwayat box</h5>
-            <span class="small text-muted">{{ number_format($packedPcs) }} pcs tercatat dalam box</span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light small text-secondary">
-                    <tr>
-                        <th class="ps-3">ID box</th>
-                        <th>Tanggal packing</th>
-                        <th class="text-end">Jumlah pcs</th>
-                        <th>Status</th>
-                        <th class="pe-3">Operator packing</th>
-                    </tr>
-                </thead>
-                <tbody class="small">
-                    @forelse ($batch->boxes as $box)
-                        <tr>
-                            <td class="ps-3 fw-semibold">#{{ $box->id }}</td>
-                            <td>{{ $box->tanggal_packing }}</td>
-                            <td class="text-end">{{ number_format($box->total_pcs_box) }}</td>
-                            <td>
-                                <span class="badge {{ $box->status_box === 'OK' ? 'text-bg-success' : 'text-bg-warning' }}">
-                                    {{ $box->status_box }}
-                                </span>
-                            </td>
-                            <td class="pe-3">{{ $box->user->name }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="text-center text-muted py-4">
-                                Belum ada box yang dicatat untuk batch ini.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
+        <section class="trace-timeline__step mb-4" aria-labelledby="blister-heading">
+            <span class="trace-timeline__number" aria-hidden="true">2</span>
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h5 id="blister-heading" class="fw-bold text-nipro mb-0">Tahap 2: Blister Insert</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <div class="small text-muted mb-1">Nomor batch</div>
+                            <div class="fw-semibold">{{ $batch->no_batch }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-muted mb-1">Operator Blister</div>
+                            <div class="fw-semibold">{{ ucwords(strtolower($batch->user->name)) }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-muted mb-1">Hasil OK</div>
+                            <div class="fw-semibold text-success">{{ number_format($batch->qty_pass) }} pcs</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="small text-muted mb-1">Hasil NG</div>
+                            <div class="fw-semibold text-danger">{{ number_format($batch->qty_ng) }} pcs</div>
+                        </div>
+                    </div>
 
-    <section class="card border-0 shadow-sm" aria-labelledby="ng-heading">
-        <div class="card-header bg-white py-3">
-            <h5 id="ng-heading" class="fw-bold text-nipro mb-0">Rincian produk NG</h5>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light small text-secondary">
-                    <tr>
-                        <th class="ps-3">Jenis NG</th>
-                        <th class="text-end pe-3">Jumlah (pcs)</th>
-                    </tr>
-                </thead>
-                <tbody class="small">
+                    <h6 class="fw-semibold mb-2">Rincian NG</h6>
                     @forelse ($batch->ngDetails as $detail)
-                        <tr>
-                            <td class="ps-3">{{ $detail->jenis_ng }}</td>
-                            <td class="text-end pe-3">{{ number_format($detail->jumlah_ng) }}</td>
-                        </tr>
+                        <div class="d-flex justify-content-between border-top py-2 small">
+                            <span>{{ $detail->jenis_ng }}</span>
+                            <span class="fw-semibold">{{ number_format($detail->jumlah_ng) }} pcs</span>
+                        </div>
                     @empty
-                        <tr>
-                            <td colspan="2" class="text-center text-muted py-4">
-                                Tidak ada rincian NG untuk batch ini.
-                            </td>
-                        </tr>
+                        <p class="small text-muted mb-0">Tidak ada rincian NG untuk batch ini.</p>
                     @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
+                </div>
+            </div>
+        </section>
+
+        <section class="trace-timeline__step" aria-labelledby="packing-heading">
+            <span class="trace-timeline__number" aria-hidden="true">3</span>
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between gap-2">
+                    <h5 id="packing-heading" class="fw-bold text-nipro mb-0">Tahap 3: Packing</h5>
+                    <span class="small text-muted">
+                        {{ number_format($packedPcs, 0, ',', '.') }}
+                        / {{ number_format($batch->qty_pass, 0, ',', '.') }} pcs dalam box
+                        · {{ number_format($remainingPcs, 0, ',', '.') }} pcs tersisa
+                    </span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-secondary">
+                            <tr>
+                                <th class="ps-3">ID box</th>
+                                <th>Tanggal packing</th>
+                                <th class="text-end">Jumlah pcs</th>
+                                <th>Status</th>
+                                <th class="pe-3">Operator 2</th>
+                            </tr>
+                        </thead>
+                        <tbody class="small">
+                            @forelse ($batch->boxes as $box)
+                                <tr>
+                                    <td class="ps-3 fw-semibold">#{{ $box->id }}</td>
+                                    <td>{{ $box->tanggal_packing->format('d/m/Y') }}</td>
+                                    <td class="text-end">{{ number_format($box->total_pcs_box) }}</td>
+                                    <td>
+                                        <span class="badge {{ $box->status_box === 'OK' ? 'text-bg-success' : 'text-bg-warning' }}">
+                                            {{ $box->status_box }}
+                                        </span>
+                                    </td>
+                                    <td class="pe-3">{{ ucwords(strtolower($box->user->name)) }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        Belum ada box yang dicatat untuk batch ini.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
 @endsection

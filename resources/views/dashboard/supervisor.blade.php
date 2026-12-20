@@ -100,7 +100,7 @@
                     <tr>
                         <th class="ps-3">Batch / produk</th>
                         <th>Tanggal produksi</th>
-                        <th>Operator moulding</th>
+                        <th>Operator (Moulding &amp; Blister)</th>
                         <th class="text-end">OK / NG</th>
                         <th class="text-end">Packing</th>
                         <th>Status box</th>
@@ -111,15 +111,26 @@
                     @forelse ($batches as $batch)
                         @php
                             $packedPcs = (int) ($batch->boxes_sum_total_pcs_box ?? 0);
-                            $remainingPcs = max(0, $batch->qty_pass - $packedPcs);
+                            $packingProgress = $batch->qty_pass > 0
+                                ? max(0, min(100, (int) round(($packedPcs / $batch->qty_pass) * 100)))
+                                : 0;
                         @endphp
                         <tr>
                             <td class="ps-3">
                                 <div class="fw-semibold text-nipro">{{ $batch->no_batch }}</div>
                                 <div class="text-muted">{{ $batch->product->nama_produk }}</div>
                             </td>
-                            <td>{{ $batch->tanggal_produksi }}</td>
-                            <td>{{ $batch->operator_moulding }}</td>
+                            <td>{{ \Carbon\Carbon::parse($batch->tanggal_produksi)->format('d/m/Y') }}</td>
+                            <td>
+                                <div class="mb-1">
+                                    <span class="badge bg-light text-dark border">Moulding:</span>
+                                    <span>{{ ucwords(strtolower($batch->operator_moulding)) }}</span>
+                                </div>
+                                <div>
+                                    <span class="badge bg-light text-dark border">Blister:</span>
+                                    <span>{{ ucwords(strtolower($batch->user->name)) }}</span>
+                                </div>
+                            </td>
                             <td class="text-end">
                                 <span class="text-success fw-semibold">{{ number_format($batch->qty_pass) }}</span>
                                 <span class="text-muted">/</span>
@@ -127,9 +138,14 @@
                                     {{ number_format($batch->qty_ng) }}
                                 </span>
                             </td>
-                            <td class="text-end">
-                                <div class="fw-semibold">{{ number_format($packedPcs) }} pcs</div>
-                                <div class="text-muted">{{ number_format($remainingPcs) }} pcs tersisa</div>
+                            <td>
+                                <div class="small fw-semibold">{{ number_format($packedPcs, 0, ',', '.') }} / {{ number_format($batch->qty_pass, 0, ',', '.') }} pcs</div>
+                                <div class="progress mt-2" role="progressbar"
+                                     aria-label="Progress packing batch {{ $batch->no_batch }}"
+                                     aria-valuenow="{{ $packingProgress }}" aria-valuemin="0" aria-valuemax="100"
+                                     style="height: 6px;">
+                                    <div class="progress-bar bg-nipro" style="width: {{ $packingProgress }}%"></div>
+                                </div>
                             </td>
                             <td>
                                 <div>{{ number_format($batch->boxes_count) }} box</div>

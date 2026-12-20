@@ -20,7 +20,9 @@ class SupervisorDashboardTest extends TestCase
         $supervisor = $this->createUser('supervisor');
         $operator = $this->createUser('operator_1');
         $packingOperator = $this->createUser('operator_2');
-        $matchingBatch = $this->createBatch($operator, 'LOT-MATCH', '2026-12-15', 100, 2);
+        $operator->update(['name' => 'nAME ONE']);
+        $matchingBatch = $this->createBatch($operator, 'LOT-MATCH', '2026-12-15', 3800, 2);
+        $matchingBatch->update(['operator_moulding' => 'mOULDING PERSON']);
         $this->createBox($packingOperator, $matchingBatch, '2026-12-15', 50, 'Rework');
         $otherBatch = $this->createBatch($operator, 'LOT-OLD', '2026-12-14', 80, 3);
         $this->createBox($packingOperator, $otherBatch, '2026-12-14', 50, 'OK');
@@ -35,14 +37,23 @@ class SupervisorDashboardTest extends TestCase
         $response->assertOk()
             ->assertSee('LOT-MATCH')
             ->assertDontSee('LOT-OLD')
+            ->assertSee('Operator (Moulding & Blister)')
+            ->assertSee('Moulding:')
+            ->assertSee('Moulding Person')
+            ->assertSee('Blister:')
+            ->assertSee('Name One')
+            ->assertSee('15/12/2026')
+            ->assertSee('50 / 3.800 pcs')
+            ->assertSee('aria-valuenow="1"', false)
             ->assertViewHas(
                 'batches',
                 fn ($batches): bool => $batches->total() === 1
-                    && $batches->first()->id === $matchingBatch->id,
+                    && $batches->first()->id === $matchingBatch->id
+                    && $batches->first()->relationLoaded('user'),
             )
             ->assertViewHas('summary', [
                 'batch_count' => 2,
-                'qty_pass' => 180,
+                'qty_pass' => 3880,
                 'qty_ng' => 5,
                 'box_count' => 2,
             ]);
@@ -53,6 +64,8 @@ class SupervisorDashboardTest extends TestCase
         $supervisor = $this->createUser('supervisor');
         $operator = $this->createUser('operator_1');
         $packingOperator = $this->createUser('operator_2');
+        $operator->update(['name' => 'nAME ONE']);
+        $packingOperator->update(['name' => 'pACKING operator']);
         $batch = $this->createBatch(
             $operator,
             'LOT-TRACE',
@@ -61,6 +74,7 @@ class SupervisorDashboardTest extends TestCase
             2,
             '<script>alert(1)</script>',
         );
+        $batch->update(['operator_moulding' => 'mOULDING PERSON']);
         NgDetail::create([
             'blister_insert_id' => $batch->id,
             'jenis_ng' => 'Seal Bocor / Terbuka',
@@ -73,12 +87,23 @@ class SupervisorDashboardTest extends TestCase
 
         $response->assertOk()
             ->assertSee('LOT-TRACE')
+            ->assertSee('Tahap 1: Moulding')
+            ->assertSee('Tahap 2: Blister Insert')
+            ->assertSee('Tahap 3: Packing')
+            ->assertSee('Moulding Person')
+            ->assertSee('Name One')
+            ->assertSee('Packing Operator')
             ->assertSee('Seal Bocor / Terbuka')
-            ->assertSee('Operator operator_2')
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertViewHas('packedPcs', 40)
-            ->assertViewHas('remainingPcs', 60);
+            ->assertViewHas('remainingPcs', 60)
+            ->assertViewHas(
+                'batch',
+                fn (BlisterInsert $batch): bool => $batch->relationLoaded('user')
+                    && $batch->relationLoaded('boxes')
+                    && $batch->boxes->every(fn (Box $box): bool => $box->relationLoaded('user')),
+            );
     }
 
     public function test_supervisor_can_export_a_filtered_streamed_csv_safely(): void

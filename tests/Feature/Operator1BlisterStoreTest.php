@@ -32,7 +32,7 @@ class Operator1BlisterStoreTest extends TestCase
             'tanggal_produksi' => '2026-12-15',
             'operator_moulding' => 'Siti Moulding',
             'qty_pass' => 100,
-            'jenis_ng' => 'Seal Bocor / Terbuka',
+            'jenis_ng' => 'Produk Cacat / Patah / Bengkok',
             'qty_ng' => 3,
         ]);
 
@@ -49,7 +49,7 @@ class Operator1BlisterStoreTest extends TestCase
             'qty_ng' => 3,
         ]);
         $this->assertDatabaseHas('ng_details', [
-            'jenis_ng' => 'Seal Bocor / Terbuka',
+            'jenis_ng' => 'Produk Cacat / Patah / Bengkok',
             'jumlah_ng' => 3,
         ]);
 
@@ -59,7 +59,16 @@ class Operator1BlisterStoreTest extends TestCase
             ->assertSee('Op. Blister: Budi Santoso')
             ->assertSee('Op. Moulding: Siti Moulding')
             ->assertSee('15/12/2026')
-            ->assertSee('100');
+            ->assertSee('100')
+            ->assertSee('value="">-- Tidak Ada NG --</option>', false)
+            ->assertSee('value="Benda Asing / Kotor"', false)
+            ->assertSee('value="Komponen Tidak Lengkap"', false)
+            ->assertSee('value="Produk Cacat / Patah / Bengkok"', false)
+            ->assertSee('value="Dimensi Tidak Sesuai / Burry"', false)
+            ->assertSee('value="Lainnya"', false)
+            ->assertDontSee('Seal Bocor / Terbuka')
+            ->assertDontSee('Blister Penyok / Sobek')
+            ->assertDontSee('Cetakan / Printing Buram');
     }
 
     public function test_dashboard_shows_blister_operator_and_manual_moulding_operator_fields(): void

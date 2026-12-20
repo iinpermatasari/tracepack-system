@@ -88,7 +88,7 @@
                                        id="operator_moulding"
                                        class="form-control"
                                        value="{{ old('operator_moulding') }}"
-                                       placeholder="Masukkan nama operator moulding"
+                                       placeholder="Masukkan nama op. moulding"
                                        required>
                             </div>
                         </div>
@@ -118,11 +118,11 @@
                                     <label for="jenis_ng" class="form-label small text-muted mb-1">Jenis NG</label>
                                     <select name="jenis_ng" id="jenis_ng" class="form-select form-select-sm">
                                         <option value="">-- Tidak Ada NG --</option>
-                                        <option value="Seal Bocor / Terbuka" {{ old('jenis_ng') == 'Seal Bocor / Terbuka' ? 'selected' : '' }}>Seal Bocor / Terbuka</option>
-                                        <option value="Blister Penyok / Sobek" {{ old('jenis_ng') == 'Blister Penyok / Sobek' ? 'selected' : '' }}>Blister Penyok / Sobek</option>
                                         <option value="Benda Asing / Kotor" {{ old('jenis_ng') == 'Benda Asing / Kotor' ? 'selected' : '' }}>Benda Asing / Kotor</option>
                                         <option value="Komponen Tidak Lengkap" {{ old('jenis_ng') == 'Komponen Tidak Lengkap' ? 'selected' : '' }}>Komponen Tidak Lengkap</option>
-                                        <option value="Cetakan / Printing Buram" {{ old('jenis_ng') == 'Cetakan / Printing Buram' ? 'selected' : '' }}>Cetakan / Printing Buram</option>
+                                        <option value="Produk Cacat / Patah / Bengkok" {{ old('jenis_ng') == 'Produk Cacat / Patah / Bengkok' ? 'selected' : '' }}>Produk Cacat / Patah / Bengkok</option>
+                                        <option value="Dimensi Tidak Sesuai / Burry" {{ old('jenis_ng') == 'Dimensi Tidak Sesuai / Burry' ? 'selected' : '' }}>Dimensi Tidak Sesuai / Burry</option>
+                                        <option value="Lainnya" {{ old('jenis_ng') == 'Lainnya' ? 'selected' : '' }}>Lainnya</option>
                                     </select>
                                 </div>
                                 <div class="col-5">
