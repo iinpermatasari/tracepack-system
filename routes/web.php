@@ -4,6 +4,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Operator1Controller;
 use App\Http\Controllers\Operator2Controller;
 use App\Http\Controllers\SupervisorController;
+use App\Http\Controllers\SupervisorOperatorController;
+use App\Http\Controllers\SupervisorProductController;
 use Illuminate\Support\Facades\Route;
 
 // 1. Jalur Autentikasi (Bisa diakses sebelum login)
@@ -30,4 +32,6 @@ Route::middleware(['auth', 'role:supervisor'])->prefix('supervisor')->name('supe
     Route::get('/dashboard', [SupervisorController::class, 'index'])->name('dashboard');
     Route::get('/batches/{batch}', [SupervisorController::class, 'show'])->name('batches.show');
     Route::get('/report', [SupervisorController::class, 'export'])->name('report');
+    Route::resource('products', SupervisorProductController::class)->except(['show']);
+    Route::resource('operators', SupervisorOperatorController::class)->except(['show']);
 });

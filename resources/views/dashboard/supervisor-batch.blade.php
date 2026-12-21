@@ -3,11 +3,7 @@
 @section('title', 'Trace Batch')
 
 @section('nav-menu')
-    <li class="nav-item">
-        <a class="nav-link active fw-semibold text-nipro" href="{{ route('supervisor.dashboard') }}">
-            <i class="bi bi-graph-up-arrow me-1"></i> Monitoring &amp; Traceability
-        </a>
-    </li>
+    @include('dashboard.partials.supervisor-nav')
 @endsection
 
 @push('styles')

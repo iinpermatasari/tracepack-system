@@ -3,12 +3,21 @@
 @section('title', 'Dashboard Supervisor')
 
 @section('nav-menu')
-    <li class="nav-item">
-        <a class="nav-link active fw-semibold text-nipro" href="{{ route('supervisor.dashboard') }}">
-            <i class="bi bi-graph-up-arrow me-1"></i> Monitoring &amp; Traceability
-        </a>
-    </li>
+    @include('dashboard.partials.supervisor-nav')
 @endsection
+
+@push('styles')
+    <style>
+        .operator-role-label {
+            display: inline-block;
+            min-width: 70px;
+        }
+
+        .monitoring-chart {
+            min-height: 280px;
+        }
+    </style>
+@endpush
 
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
@@ -26,7 +35,7 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="small text-muted">Total batch</div>
-                    <div class="fs-4 fw-bold text-nipro">{{ number_format($summary['batch_count']) }}</div>
+                    <div class="fs-4 fw-bold text-nipro">{{ number_format($summary['batch_count'], 0, ',', '.') }}</div>
                     <div class="small text-muted">Seluruh data produksi</div>
                 </div>
             </div>
@@ -35,7 +44,7 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="small text-muted">Hasil OK</div>
-                    <div class="fs-4 fw-bold text-success">{{ number_format($summary['qty_pass']) }}</div>
+                    <div class="fs-4 fw-bold text-success">{{ number_format($summary['qty_pass'], 0, ',', '.') }}</div>
                     <div class="small text-muted">Pcs tercatat dari Operator 1</div>
                 </div>
             </div>
@@ -44,7 +53,7 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="small text-muted">Hasil NG</div>
-                    <div class="fs-4 fw-bold text-danger">{{ number_format($summary['qty_ng']) }}</div>
+                    <div class="fs-4 fw-bold text-danger">{{ number_format($summary['qty_ng'], 0, ',', '.') }}</div>
                     <div class="small text-muted">Pcs reject tercatat</div>
                 </div>
             </div>
@@ -53,10 +62,44 @@
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body">
                     <div class="small text-muted">Box tercatat</div>
-                    <div class="fs-4 fw-bold text-dark">{{ number_format($summary['box_count']) }}</div>
+                    <div class="fs-4 fw-bold text-dark">{{ number_format($summary['box_count'], 0, ',', '.') }}</div>
                     <div class="small text-muted">Seluruh data packing</div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-7">
+            <section class="card border-0 shadow-sm h-100" aria-labelledby="production-chart-heading">
+                <div class="card-header bg-white py-3">
+                    <h5 id="production-chart-heading" class="fw-bold text-nipro mb-0">
+                        Hasil Produksi OK vs NG per Produk
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="monitoring-chart">
+                        <canvas id="production-chart" role="img"
+                                aria-label="Grafik hasil produksi OK dan NG berdasarkan produk"></canvas>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="card border-0 shadow-sm h-100" aria-labelledby="ng-chart-heading">
+                <div class="card-header bg-white py-3">
+                    <h5 id="ng-chart-heading" class="fw-bold text-nipro mb-0">Proporsi Jenis NG Terbanyak</h5>
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    @if (count($chartData['ng']['labels']) > 0)
+                        <div class="monitoring-chart w-100">
+                            <canvas id="ng-chart" role="img" aria-label="Grafik proporsi jumlah NG berdasarkan jenis"></canvas>
+                        </div>
+                    @else
+                        <p class="text-muted text-center mb-0" role="status">Belum ada data NG tercatat</p>
+                    @endif
+                </div>
+            </section>
         </div>
     </div>
 
@@ -102,8 +145,8 @@
                         <th>Tanggal produksi</th>
                         <th>Operator (Moulding &amp; Blister)</th>
                         <th class="text-end">OK / NG</th>
-                        <th class="text-end">Packing</th>
-                        <th>Status box</th>
+                        <th class="text-end pe-3">Packing</th>
+                        <th class="ps-3">Status box</th>
                         <th class="text-end pe-3">Detail</th>
                     </tr>
                 </thead>
@@ -123,38 +166,39 @@
                             <td>{{ \Carbon\Carbon::parse($batch->tanggal_produksi)->format('d/m/Y') }}</td>
                             <td>
                                 <div class="mb-1">
-                                    <span class="badge bg-light text-dark border">Moulding:</span>
+                                    <span class="badge bg-light text-dark border operator-role-label">Moulding:</span>
                                     <span>{{ ucwords(strtolower($batch->operator_moulding)) }}</span>
                                 </div>
                                 <div>
-                                    <span class="badge bg-light text-dark border">Blister:</span>
+                                    <span class="badge bg-light text-dark border operator-role-label">Blister:</span>
                                     <span>{{ ucwords(strtolower($batch->user->name)) }}</span>
                                 </div>
                             </td>
                             <td class="text-end">
-                                <span class="text-success fw-semibold">{{ number_format($batch->qty_pass) }}</span>
+                                <span class="text-success fw-semibold">{{ number_format($batch->qty_pass, 0, ',', '.') }}</span>
                                 <span class="text-muted">/</span>
                                 <span class="{{ $batch->qty_ng > 0 ? 'text-danger fw-semibold' : 'text-muted' }}">
-                                    {{ number_format($batch->qty_ng) }}
+                                    {{ number_format($batch->qty_ng, 0, ',', '.') }}
                                 </span>
                             </td>
-                            <td>
+                            <td class="pe-3">
                                 <div class="small fw-semibold">{{ number_format($packedPcs, 0, ',', '.') }} / {{ number_format($batch->qty_pass, 0, ',', '.') }} pcs</div>
-                                <div class="progress mt-2" role="progressbar"
+                                <div class="progress mt-1" role="progressbar"
                                      aria-label="Progress packing batch {{ $batch->no_batch }}"
                                      aria-valuenow="{{ $packingProgress }}" aria-valuemin="0" aria-valuemax="100"
                                      style="height: 6px;">
-                                    <div class="progress-bar bg-nipro" style="width: {{ $packingProgress }}%"></div>
+                                    <div class="progress-bar {{ $packedPcs >= $batch->qty_pass ? 'bg-success' : 'bg-primary' }}"
+                                         style="width: {{ $packingProgress }}%"></div>
                                 </div>
                             </td>
-                            <td>
-                                <div>{{ number_format($batch->boxes_count) }} box</div>
+                            <td class="ps-3">
+                                <div>{{ number_format($batch->boxes_count, 0, ',', '.') }} box</div>
                                 @if ($batch->boxes_count > 0)
                                     @if ($batch->ok_boxes_count > 0)
-                                        <span class="badge text-bg-success">{{ number_format($batch->ok_boxes_count) }} OK</span>
+                                        <span class="badge text-bg-success">{{ number_format($batch->ok_boxes_count, 0, ',', '.') }} OK</span>
                                     @endif
                                     @if ($batch->rework_boxes_count > 0)
-                                        <span class="badge text-bg-warning">{{ number_format($batch->rework_boxes_count) }} Rework</span>
+                                        <span class="badge text-bg-warning">{{ number_format($batch->rework_boxes_count, 0, ',', '.') }} Rework</span>
                                     @endif
                                 @else
                                     <span class="text-muted">Belum dipacking</span>
@@ -191,3 +235,58 @@
         @endif
     </section>
 @endsection
+
+@push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        const productionData = @json($chartData['production']);
+        const ngData = @json($chartData['ng']);
+        const ngColors = ['#004397', '#dc3545', '#198754', '#6c757d', '#ffc107'];
+
+        new Chart(document.getElementById('production-chart'), {
+            type: 'bar',
+            data: {
+                labels: productionData.labels,
+                datasets: [
+                    {
+                        label: 'OK',
+                        data: productionData.ok,
+                        backgroundColor: '#004397',
+                    },
+                    {
+                        label: 'NG',
+                        data: productionData.ng,
+                        backgroundColor: '#dc3545',
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                    },
+                },
+            },
+        });
+
+        const ngChart = document.getElementById('ng-chart');
+        if (ngChart) {
+            new Chart(ngChart, {
+                type: 'doughnut',
+                data: {
+                    labels: ngData.labels,
+                    datasets: [{
+                        data: ngData.values,
+                        backgroundColor: ngData.labels.map((_, index) => ngColors[index % ngColors.length]),
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                },
+            });
+        }
+    </script>
+@endpush

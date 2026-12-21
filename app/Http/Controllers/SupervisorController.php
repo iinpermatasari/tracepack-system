@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BlisterInsert;
 use App\Models\Box;
+use App\Models\NgDetail;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -41,7 +42,46 @@ class SupervisorController extends Controller
             'box_count' => Box::count(),
         ];
 
-        return view('dashboard.supervisor', compact('batches', 'filters', 'summary'));
+        $productionQuery = BlisterInsert::query()
+            ->with('product:id,nama_produk')
+            ->select('product_id')
+            ->selectRaw('SUM(qty_pass) as total_ok')
+            ->selectRaw('SUM(qty_ng) as total_ng');
+        $this->applyProductionDateFilters($productionQuery, $filters);
+
+        $productionStats = $productionQuery
+            ->groupBy('product_id')
+            ->orderBy('product_id')
+            ->get();
+
+        $ngStats = NgDetail::query()
+            ->select('jenis_ng')
+            ->selectRaw('SUM(jumlah_ng) as total_jumlah_ng')
+            ->when(
+                ! empty($filters['from']) || ! empty($filters['to']),
+                fn (Builder $query): Builder => $query->whereHas(
+                    'blisterInsert',
+                    fn (Builder $batchQuery): Builder => $this->applyProductionDateFilters($batchQuery, $filters),
+                ),
+            )
+            ->groupBy('jenis_ng')
+            ->orderByDesc('total_jumlah_ng')
+            ->orderBy('jenis_ng')
+            ->get();
+
+        $chartData = [
+            'production' => [
+                'labels' => $productionStats->map(fn (BlisterInsert $stat): string => $stat->product->nama_produk)->all(),
+                'ok' => $productionStats->map(fn (BlisterInsert $stat): int => (int) $stat->total_ok)->all(),
+                'ng' => $productionStats->map(fn (BlisterInsert $stat): int => (int) $stat->total_ng)->all(),
+            ],
+            'ng' => [
+                'labels' => $ngStats->pluck('jenis_ng')->all(),
+                'values' => $ngStats->map(fn (NgDetail $stat): int => (int) $stat->total_jumlah_ng)->all(),
+            ],
+        ];
+
+        return view('dashboard.supervisor', compact('batches', 'chartData', 'filters', 'summary'));
     }
 
     public function show(BlisterInsert $batch): View
@@ -181,6 +221,23 @@ class SupervisorController extends Controller
         }
 
         return $batches;
+    }
+
+    /**
+     * @param  array{q?: string|null, from?: string|null, to?: string|null, status?: string|null}  $filters
+     * @return Builder<BlisterInsert>
+     */
+    private function applyProductionDateFilters(Builder $query, array $filters): Builder
+    {
+        if (! empty($filters['from'])) {
+            $query->where('tanggal_produksi', '>=', $filters['from']);
+        }
+
+        if (! empty($filters['to'])) {
+            $query->where('tanggal_produksi', '<=', $filters['to']);
+        }
+
+        return $query;
     }
 
     /**

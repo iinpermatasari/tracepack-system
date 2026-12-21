@@ -44,6 +44,9 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('Name One')
             ->assertSee('15/12/2026')
             ->assertSee('50 / 3.800 pcs')
+            ->assertSee('3.880')
+            ->assertSee('Belum ada data NG tercatat')
+            ->assertSee('progress-bar bg-primary', false)
             ->assertSee('aria-valuenow="1"', false)
             ->assertViewHas(
                 'batches',
@@ -57,6 +60,81 @@ class SupervisorDashboardTest extends TestCase
                 'qty_ng' => 5,
                 'box_count' => 2,
             ]);
+    }
+
+    public function test_supervisor_charts_group_results_and_apply_production_date_filters(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $inRangeBatch = $this->createBatch($operator, 'CHART-IN-RANGE', '2026-12-15', 800, 7, 'Product A');
+        $outOfRangeBatch = $this->createBatch($operator, 'CHART-OUT-OF-RANGE', '2026-12-16', 2000, 20, 'Product B');
+        NgDetail::create([
+            'blister_insert_id' => $inRangeBatch->id,
+            'jenis_ng' => 'Seal Bocor / Terbuka',
+            'jumlah_ng' => 1,
+        ]);
+        NgDetail::create([
+            'blister_insert_id' => $inRangeBatch->id,
+            'jenis_ng' => 'Seal Bocor / Terbuka',
+            'jumlah_ng' => 2,
+        ]);
+        NgDetail::create([
+            'blister_insert_id' => $outOfRangeBatch->id,
+            'jenis_ng' => 'Seal Bocor / Terbuka',
+            'jumlah_ng' => 50,
+        ]);
+
+        $response = $this->actingAs($supervisor)
+            ->get(route('supervisor.dashboard', [
+                'from' => '2026-12-15',
+                'to' => '2026-12-15',
+            ]));
+
+        $response->assertOk()
+            ->assertViewHas('chartData', fn (array $chartData): bool => $chartData === [
+                'production' => [
+                    'labels' => ['Product A'],
+                    'ok' => [800],
+                    'ng' => [7],
+                ],
+                'ng' => [
+                    'labels' => ['Seal Bocor / Terbuka'],
+                    'values' => [3],
+                ],
+            ]);
+    }
+
+    public function test_completed_batch_uses_success_progress_color(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'LOT-COMPLETE', '2026-12-15', 100);
+        $this->createBox($packingOperator, $batch, '2026-12-15', 100, 'OK');
+
+        $this->actingAs($supervisor)
+            ->get(route('supervisor.dashboard'))
+            ->assertOk()
+            ->assertSee('progress-bar bg-success', false);
+    }
+
+    public function test_dashboard_escapes_product_names_in_chart_script_data(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $this->createBatch(
+            $operator,
+            'LOT-SCRIPT',
+            '2026-12-15',
+            100,
+            productName: '<script>alert(1)</script>',
+        );
+
+        $this->actingAs($supervisor)
+            ->get(route('supervisor.dashboard'))
+            ->assertOk()
+            ->assertSee('\u003Cscript\u003Ealert(1)\u003C\/script\u003E', false)
+            ->assertDontSee('<script>alert(1)</script>', false);
     }
 
     public function test_supervisor_can_view_a_batch_trace_with_box_and_ng_details(): void
