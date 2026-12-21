@@ -40,12 +40,13 @@ class Operator2PackingTest extends TestCase
         $response = $this->actingAs($operator)->post(route('operator2.boxes.store'), [
             'blister_insert_id' => $batch->id,
             'tanggal_packing' => '2026-12-15',
-            'total_pcs_box' => 35,
+            'qty_per_box' => 35,
+            'jumlah_box' => 1,
             'status_box' => 'OK',
         ]);
 
         $box = Box::firstOrFail();
-        $response->assertRedirect(route('operator2.boxes.label', $box));
+        $response->assertRedirect(route('operator2.boxes.labels.bulk'));
 
         $this->assertDatabaseHas('boxes', [
             'id' => $box->id,
@@ -56,13 +57,15 @@ class Operator2PackingTest extends TestCase
         ]);
         $this->assertSame('2026-12-15', $box->fresh()->tanggal_packing->toDateString());
 
-        $this->get(route('operator2.boxes.label', $box))
+        $this->get(route('operator2.boxes.labels.bulk'))
             ->assertOk()
             ->assertSee('AVF Needle 16G')
             ->assertSee('LOT-26A')
             ->assertSee('15/12/2026')
             ->assertSee('35')
-            ->assertSee('Operator 2');
+            ->assertSee('Operator 2')
+            ->assertSee('Cetak Semua Label')
+            ->assertViewHas('boxes', fn ($boxes): bool => $boxes->modelKeys() === [$box->id]);
     }
 
     public function test_box_quantity_cannot_exceed_product_box_capacity(): void
@@ -75,12 +78,13 @@ class Operator2PackingTest extends TestCase
             ->post(route('operator2.boxes.store'), [
                 'blister_insert_id' => $batch->id,
                 'tanggal_packing' => '2026-12-15',
-                'total_pcs_box' => 51,
+                'qty_per_box' => 51,
+                'jumlah_box' => 1,
                 'status_box' => 'OK',
             ])
             ->assertRedirect(route('operator2.dashboard'))
             ->assertSessionHasErrors([
-                'total_pcs_box' => 'Jumlah pcs melebihi sisa batch atau kapasitas maksimum produk per box.',
+                'qty_per_box' => 'Jumlah pcs dalam box harus antara 1 dan 50.',
             ]);
 
         $this->assertDatabaseCount('boxes', 0);
@@ -97,15 +101,125 @@ class Operator2PackingTest extends TestCase
             ->post(route('operator2.boxes.store'), [
                 'blister_insert_id' => $batch->id,
                 'tanggal_packing' => '2026-12-15',
-                'total_pcs_box' => 26,
+                'qty_per_box' => 13,
+                'jumlah_box' => 2,
                 'status_box' => 'OK',
             ])
             ->assertRedirect(route('operator2.dashboard'))
             ->assertSessionHasErrors([
-                'total_pcs_box' => 'Jumlah pcs melebihi sisa batch atau kapasitas maksimum produk per box.',
+                'jumlah_box' => 'Total pcs yang dipacking melebihi sisa aktual batch.',
             ]);
 
         $this->assertDatabaseCount('boxes', 1);
+    }
+
+    public function test_operator_can_pack_all_remaining_pcs_into_full_boxes_and_one_partial_box(): void
+    {
+        $operator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'LOT-4940', 4940);
+
+        $response = $this->actingAs($operator)->post(route('operator2.boxes.store'), [
+            'blister_insert_id' => $batch->id,
+            'tanggal_packing' => '2026-12-15',
+            'qty_per_box' => 50,
+            'jumlah_box' => 99,
+            'pack_semua_sisa' => 1,
+            'status_box' => 'Rework',
+        ]);
+
+        $response->assertRedirect(route('operator2.boxes.labels.bulk'));
+        $this->assertDatabaseCount('boxes', 99);
+        $this->assertSame(98, Box::where('blister_insert_id', $batch->id)->where('total_pcs_box', 50)->count());
+        $this->assertDatabaseHas('boxes', [
+            'blister_insert_id' => $batch->id,
+            'total_pcs_box' => 40,
+            'status_box' => 'Rework',
+        ]);
+        $partialBox = Box::where('blister_insert_id', $batch->id)
+            ->where('total_pcs_box', 40)
+            ->firstOrFail();
+        $this->assertSame('2026-12-15', $partialBox->tanggal_packing->toDateString());
+        $this->assertSame(4940, (int) Box::where('blister_insert_id', $batch->id)->sum('total_pcs_box'));
+        $this->get(route('operator2.boxes.labels.bulk'))
+            ->assertOk()
+            ->assertViewHas('boxes', fn ($boxes): bool => $boxes->count() === 99);
+    }
+
+    public function test_operator_can_pack_all_remaining_pcs_when_the_batch_fits_full_boxes(): void
+    {
+        $operator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'LOT-3750', 3750);
+
+        $this->actingAs($operator)
+            ->post(route('operator2.boxes.store'), [
+                'blister_insert_id' => $batch->id,
+                'tanggal_packing' => '2026-12-15',
+                'qty_per_box' => 50,
+                'jumlah_box' => 75,
+                'pack_semua_sisa' => 1,
+                'status_box' => 'OK',
+            ])
+            ->assertRedirect(route('operator2.boxes.labels.bulk'));
+
+        $this->assertDatabaseCount('boxes', 75);
+        $this->assertSame(50, (int) Box::where('blister_insert_id', $batch->id)->min('total_pcs_box'));
+        $this->assertSame(3750, (int) Box::where('blister_insert_id', $batch->id)->sum('total_pcs_box'));
+    }
+
+    public function test_dashboard_prefills_production_date_and_exposes_batch_remaining(): void
+    {
+        $operator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'LOT-DATE', 75);
+
+        $this->actingAs($operator)
+            ->get(route('operator2.dashboard'))
+            ->assertOk()
+            ->assertSee('data-tanggal-produksi="2026-12-15"', false)
+            ->assertSee('data-sisa="75"', false)
+            ->assertSee('name="jumlah_box"', false)
+            ->assertSee('name="qty_per_box"', false)
+            ->assertSee('value="50"', false)
+            ->assertSee('max="50"', false)
+            ->assertSee('value="2026-12-15"', false);
+    }
+
+    public function test_operator_can_reprint_selected_boxes_on_one_bulk_label_page(): void
+    {
+        $operator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'LOT-REPRINT', 100);
+        $firstBox = $this->createBox($operator, $batch, 25);
+        $secondBox = $this->createBox($operator, $batch, 50);
+
+        $this->actingAs($operator)
+            ->get(route('operator2.boxes.labels.bulk').'?'.http_build_query([
+                'boxes' => [$firstBox->id, $secondBox->id],
+            ]))
+            ->assertOk()
+            ->assertSee('25 pcs')
+            ->assertSee('50 pcs')
+            ->assertViewHas('boxes', fn ($boxes): bool => $boxes->count() === 2);
+    }
+
+    public function test_operator_cannot_print_another_operators_box(): void
+    {
+        $operator = $this->createUser('operator_2');
+        $otherOperator = User::unguarded(fn (): User => User::create([
+            'name' => 'Operator 2 lainnya',
+            'username' => 'operator_2_other',
+            'email' => 'operator_2_other@example.com',
+            'password' => 'password123',
+            'role' => 'operator_2',
+        ]));
+        $batch = $this->createBatch($otherOperator, 'LOT-OTHER', 50);
+        $box = $this->createBox($otherOperator, $batch, 50);
+
+        $this->actingAs($operator)
+            ->get(route('operator2.boxes.label', $box))
+            ->assertNotFound();
+
+        $this->get(route('operator2.boxes.labels.bulk').'?'.http_build_query([
+            'boxes' => [$box->id],
+        ]))->assertNotFound();
     }
 
     public function test_operator_without_packing_role_is_forbidden_from_packing(): void

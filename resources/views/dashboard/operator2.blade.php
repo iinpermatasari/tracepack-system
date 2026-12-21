@@ -14,7 +14,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
         <div>
             <h4 class="fw-bold text-nipro mb-1">Packing Box</h4>
-            <p class="text-muted mb-0">Catat satu box dari batch blister, lalu cetak labelnya.</p>
+            <p class="text-muted mb-0">Catat box dari batch blister, lalu cetak labelnya.</p>
         </div>
         <div class="text-muted small">
             <i class="bi bi-calendar3 me-1"></i> {{ now()->translatedFormat('l, d F Y') }}
@@ -50,11 +50,11 @@
                                         @php
                                             $sudahDipacking = $batch->boxes_sum_total_pcs_box ?? 0;
                                             $pcsTersisa = $batch->qty_pass - $sudahDipacking;
-                                            $maksimalPcs = min($pcsTersisa, $batch->product->target_pcs_per_box);
                                         @endphp
                                         <option value="{{ $batch->id }}"
-                                                data-max-pcs="{{ $maksimalPcs }}"
-                                                data-pcs-tersisa="{{ $pcsTersisa }}"
+                                                data-kapasitas-box="{{ min(50, $batch->product->target_pcs_per_box) }}"
+                                                data-sisa="{{ $pcsTersisa }}"
+                                                data-tanggal-produksi="{{ $batch->tanggal_produksi }}"
                                                 @selected(old('blister_insert_id', $batchTersedia->first()->id) == $batch->id)>
                                             {{ $batch->no_batch }} — {{ $batch->product->nama_produk }}
                                         </option>
@@ -62,30 +62,56 @@
                                 </select>
                             </div>
 
-                            <div class="mb-3">
-                                <label for="tanggal_packing" class="form-label fw-semibold small">
-                                    Tanggal packing <span class="text-danger">*</span>
-                                </label>
-                                <input type="date"
-                                       name="tanggal_packing"
-                                       id="tanggal_packing"
-                                       class="form-control"
-                                       value="{{ old('tanggal_packing', today()->toDateString()) }}"
-                                       required>
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label for="qty_per_box" class="form-label fw-semibold small">
+                                        Jumlah pcs dalam box <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="number"
+                                           name="qty_per_box"
+                                           id="qty_per_box"
+                                           class="form-control"
+                                           value="{{ old('qty_per_box', 50) }}"
+                                           min="1"
+                                           max="50"
+                                           required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="jumlah_box" class="form-label fw-semibold small">
+                                        Jumlah box yang dipacking <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="number"
+                                           name="jumlah_box"
+                                           id="jumlah_box"
+                                           class="form-control"
+                                           value="{{ old('jumlah_box', 1) }}"
+                                           min="1"
+                                           required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="tanggal_packing" class="form-label fw-semibold small">
+                                        Tanggal packing <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="date"
+                                           name="tanggal_packing"
+                                           id="tanggal_packing"
+                                           class="form-control"
+                                           value="{{ old('tanggal_packing', $batchTersedia->first()->tanggal_produksi) }}"
+                                           data-keep-date="{{ old('tanggal_packing') ? 'true' : 'false' }}"
+                                           required>
+                                </div>
                             </div>
 
+                            <input type="hidden" name="pack_semua_sisa" id="pack_semua_sisa" value="0">
+
                             <div class="mb-3">
-                                <label for="total_pcs_box" class="form-label fw-semibold small">
-                                    Jumlah pcs dalam box <span class="text-danger">*</span>
-                                </label>
-                                <input type="number"
-                                       name="total_pcs_box"
-                                       id="total_pcs_box"
-                                       class="form-control"
-                                       value="{{ old('total_pcs_box') }}"
-                                       min="1"
-                                       required>
-                                <div id="remaining-pcs" class="form-text"></div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="pack-all-remaining">
+                                    Pack Semua Sisa
+                                </button>
+                                <div class="mt-2">
+                                    <div id="packing-preview" class="form-text" aria-live="polite"></div>
+                                    <div id="packing-warning" class="small text-danger" role="alert"></div>
+                                </div>
                             </div>
 
                             <div class="mb-4">
@@ -98,8 +124,8 @@
                                 </select>
                             </div>
 
-                            <button type="submit" class="btn btn-nipro w-100 py-2 fw-semibold rounded-3">
-                                <i class="bi bi-save me-1"></i> Simpan &amp; Lihat Label
+                            <button type="submit" id="save-packing" class="btn btn-nipro w-100 py-2 fw-semibold rounded-3">
+                                <i class="bi bi-save me-1"></i> Simpan &amp; Cetak Label
                             </button>
                         </form>
                     @endif
@@ -162,10 +188,20 @@
                         <i class="bi bi-clock-history me-1"></i> Box Terakhir Saya
                     </h6>
                 </div>
+                @if ($riwayatBox->isNotEmpty())
+                    <form action="{{ route('operator2.boxes.labels.bulk') }}" method="GET" id="bulk-label-form">
+                        <div class="d-flex justify-content-end px-3 py-2">
+                            <button type="submit" class="btn btn-sm btn-outline-primary" id="print-selected" disabled>
+                                <i class="bi bi-printer me-1"></i> Cetak Terpilih
+                            </button>
+                        </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light small text-secondary">
                             <tr>
+                                <th class="ps-3" scope="col">
+                                    <span class="visually-hidden">Pilih box</span>
+                                </th>
                                 <th class="ps-3">Batch / Produk</th>
                                 <th class="text-end">Pcs</th>
                                 <th>Status</th>
@@ -175,6 +211,13 @@
                         <tbody class="small">
                             @forelse ($riwayatBox as $box)
                                 <tr>
+                                    <td class="ps-3">
+                                        <input type="checkbox"
+                                               class="form-check-input bulk-label-checkbox"
+                                               name="boxes[]"
+                                               value="{{ $box->id }}"
+                                               aria-label="Pilih box batch {{ $box->blisterInsert->no_batch }}">
+                                    </td>
                                     <td class="ps-3">
                                         <div class="fw-semibold text-nipro">{{ $box->blisterInsert->no_batch }}</div>
                                         <div class="text-muted">{{ $box->blisterInsert->product->nama_produk }}</div>
@@ -195,7 +238,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted py-4">
+                                    <td colspan="5" class="text-center text-muted py-4">
                                         Belum ada box yang dicatat akun ini.
                                     </td>
                                 </tr>
@@ -203,6 +246,20 @@
                         </tbody>
                     </table>
                 </div>
+                    </form>
+                @else
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <tbody>
+                                <tr>
+                                    <td class="text-center text-muted py-4">
+                                        Belum ada box yang dicatat akun ini.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -211,24 +268,98 @@
 @push('scripts')
     <script>
         const batchSelect = document.getElementById('blister_insert_id');
-        const pcsInput = document.getElementById('total_pcs_box');
-        const remainingPcs = document.getElementById('remaining-pcs');
+        const qtyPerBoxInput = document.getElementById('qty_per_box');
+        const boxCountInput = document.getElementById('jumlah_box');
+        const packingDateInput = document.getElementById('tanggal_packing');
+        const packAllInput = document.getElementById('pack_semua_sisa');
+        const packAllButton = document.getElementById('pack-all-remaining');
+        const packingPreview = document.getElementById('packing-preview');
+        const packingWarning = document.getElementById('packing-warning');
+        const savePackingButton = document.getElementById('save-packing');
 
-        if (batchSelect && pcsInput && remainingPcs) {
-            const updatePcsLimit = () => {
-                const selectedBatch = batchSelect.selectedOptions[0];
-                const maximumPcs = Number(selectedBatch.dataset.maxPcs);
+        if (batchSelect && qtyPerBoxInput && boxCountInput && packingDateInput) {
+            const selectedBatch = () => batchSelect.selectedOptions[0];
+            const updatePackingPreview = () => {
+                const batch = selectedBatch();
+                const remainingPcs = Number(batch.dataset.sisa);
+                const qtyPerBox = Number(qtyPerBoxInput.value) || 0;
+                const boxCount = Number(boxCountInput.value) || 0;
+                const isPackingAll = packAllInput.value === '1';
+                const totalPcs = isPackingAll ? remainingPcs : qtyPerBox * boxCount;
+                const estimatedRemaining = remainingPcs - totalPcs;
+                const isInvalid = !Number.isInteger(qtyPerBox)
+                    || qtyPerBox < 1
+                    || qtyPerBox > Number(batch.dataset.kapasitasBox)
+                    || !Number.isInteger(boxCount)
+                    || boxCount < 1
+                    || totalPcs > remainingPcs;
 
-                pcsInput.max = maximumPcs;
-                remainingPcs.textContent = `Sisa batch ${selectedBatch.dataset.pcsTersisa} pcs. Maksimal ${maximumPcs} pcs untuk box ini.`;
-
-                if (!pcsInput.value || Number(pcsInput.value) > maximumPcs) {
-                    pcsInput.value = maximumPcs;
-                }
+                packingPreview.textContent = `Total pcs terpakai: ${totalPcs.toLocaleString('id-ID')} pcs. Estimasi sisa batch setelah simpan: ${estimatedRemaining.toLocaleString('id-ID')} pcs.`;
+                packingWarning.textContent = totalPcs > remainingPcs
+                    ? 'Jumlah pcs melebihi sisa batch. Kurangi jumlah box atau gunakan Pack Semua Sisa.'
+                    : qtyPerBox > Number(batch.dataset.kapasitasBox)
+                        ? `Jumlah pcs per box tidak boleh melebihi kapasitas produk (${batch.dataset.kapasitasBox} pcs).`
+                        : '';
+                savePackingButton.disabled = isInvalid;
             };
 
-            batchSelect.addEventListener('change', updatePcsLimit);
-            updatePcsLimit();
+            const updateSelectedBatch = () => {
+                const batch = selectedBatch();
+                const capacity = Number(batch.dataset.kapasitasBox);
+                const remaining = Number(batch.dataset.sisa);
+
+                packingDateInput.value = batch.dataset.tanggalProduksi;
+                qtyPerBoxInput.value = Math.min(capacity, remaining);
+                boxCountInput.value = 1;
+                if (packAllInput) {
+                    packAllInput.value = '0';
+                }
+                updatePackingPreview();
+            };
+
+            if (packingDateInput.dataset.keepDate !== 'true') {
+                packingDateInput.value = selectedBatch().dataset.tanggalProduksi;
+            }
+
+            if (!qtyPerBoxInput.value) {
+                qtyPerBoxInput.value = Math.min(
+                    Number(selectedBatch().dataset.kapasitasBox),
+                    Number(selectedBatch().dataset.sisa),
+                );
+            }
+
+            batchSelect.addEventListener('change', updateSelectedBatch);
+            qtyPerBoxInput.addEventListener('input', () => {
+                packAllInput.value = '0';
+                updatePackingPreview();
+            });
+            boxCountInput.addEventListener('input', () => {
+                packAllInput.value = '0';
+                updatePackingPreview();
+            });
+            packAllButton.addEventListener('click', () => {
+                const batch = selectedBatch();
+                const capacity = Number(batch.dataset.kapasitasBox);
+                const remaining = Number(batch.dataset.sisa);
+
+                qtyPerBoxInput.value = capacity;
+                boxCountInput.value = Math.ceil(remaining / capacity);
+                packAllInput.value = '1';
+                updatePackingPreview();
+            });
+
+            updatePackingPreview();
+        }
+
+        const bulkLabelForm = document.getElementById('bulk-label-form');
+        const printSelectedButton = document.getElementById('print-selected');
+        if (bulkLabelForm && printSelectedButton) {
+            const updatePrintSelectedButton = () => {
+                printSelectedButton.disabled = !bulkLabelForm.querySelector('.bulk-label-checkbox:checked');
+            };
+
+            bulkLabelForm.addEventListener('change', updatePrintSelectedButton);
+            updatePrintSelectedButton();
         }
     </script>
 @endpush

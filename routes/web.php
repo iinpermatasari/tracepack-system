@@ -21,6 +21,7 @@ Route::middleware(['auth', 'role:operator_1'])->prefix('operator-1')->name('oper
 Route::middleware(['auth', 'role:operator_2'])->prefix('operator-2')->name('operator2.')->group(function () {
     Route::get('/dashboard', [Operator2Controller::class, 'index'])->name('dashboard');
     Route::post('/boxes', [Operator2Controller::class, 'store'])->name('boxes.store');
+    Route::get('/boxes/labels-bulk', [Operator2Controller::class, 'labelBulk'])->name('boxes.labels.bulk');
     Route::get('/boxes/{box}/label', [Operator2Controller::class, 'label'])->name('boxes.label');
 });
 
