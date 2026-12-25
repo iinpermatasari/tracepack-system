@@ -38,6 +38,7 @@
                            id="nama_produk"
                            class="form-control"
                            value="{{ old('nama_produk', $product?->nama_produk) }}"
+                           placeholder="Contoh: AVF Needle 18G"
                            maxlength="255"
                            required>
                 </div>
@@ -49,6 +50,7 @@
                            id="jenis_blister"
                            class="form-control"
                            value="{{ old('jenis_blister', $product?->jenis_blister) }}"
+                           placeholder="Contoh: Blister Single Pack"
                            maxlength="255"
                            required>
                 </div>

@@ -38,6 +38,7 @@
                            id="name"
                            class="form-control"
                            value="{{ old('name', $operator?->name) }}"
+                           placeholder="Contoh: Andi Saputra"
                            maxlength="255"
                            required>
                 </div>
@@ -50,6 +51,7 @@
                                id="username"
                                class="form-control"
                                value="{{ old('username', $operator?->username) }}"
+                               placeholder="Contoh: andi.saputra"
                                maxlength="255"
                                required>
                     </div>
@@ -60,6 +62,7 @@
                                id="email"
                                class="form-control"
                                value="{{ old('email', $operator?->email) }}"
+                               placeholder="Contoh: andi@example.com"
                                maxlength="255">
                     </div>
                 </div>
@@ -68,6 +71,7 @@
                     <div class="col-md-6">
                         <label for="role" class="form-label fw-semibold">Role operator</label>
                         <select name="role" id="role" class="form-select" required>
+                            <option value="" disabled @selected(old('role', $operator?->role) === null)>Pilih role operator</option>
                             <option value="operator_1" @selected(old('role', $operator?->role) === 'operator_1')>Operator 1</option>
                             <option value="operator_2" @selected(old('role', $operator?->role) === 'operator_2')>Operator 2</option>
                         </select>
@@ -80,6 +84,7 @@
                                name="password"
                                id="password"
                                class="form-control"
+                               placeholder="{{ $isEditing ? 'Kosongkan jika tidak ingin mengganti' : 'Minimal 8 karakter' }}"
                                minlength="8"
                                autocomplete="new-password"
                                {{ $isEditing ? '' : 'required' }}>

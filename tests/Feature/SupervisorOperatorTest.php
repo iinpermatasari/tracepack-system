@@ -41,6 +41,11 @@ class SupervisorOperatorTest extends TestCase
             ->assertSee('operator-baru')
             ->assertSee('operator-baru@example.com')
             ->assertSee('Operator 1')
+            ->assertSee('id="createOperatorModal"', false)
+            ->assertSee('id="editOperatorModal"', false)
+            ->assertSee('placeholder="Contoh: Andi Saputra"', false)
+            ->assertSee('placeholder="Contoh: andi.saputra"', false)
+            ->assertSee('data-bs-target="#editOperatorModal"', false)
             ->assertViewHas(
                 'operators',
                 fn ($operators): bool => $operators->total() === 1
@@ -96,6 +101,30 @@ class SupervisorOperatorTest extends TestCase
             ->assertSessionHasErrors(['username', 'email', 'role']);
 
         $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_operator_creation_validation_reopens_the_modal_with_previous_input(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+
+        $this->actingAs($supervisor)
+            ->from(route('supervisor.operators.index'))
+            ->post(route('supervisor.operators.store'), [
+                'name' => '',
+                'username' => 'operator-baru',
+                'email' => 'operator-baru@example.com',
+                'role' => 'operator_1',
+                'password' => 'password123',
+                'modal_form' => 'create-operator',
+            ])
+            ->assertRedirect(route('supervisor.operators.index'))
+            ->assertSessionHasErrors(['name']);
+
+        $this->get(route('supervisor.operators.index'))
+            ->assertOk()
+            ->assertSee('bootstrap.Modal.getOrCreateInstance(document.getElementById(\'createOperatorModal\')).show();', false)
+            ->assertSee('value="operator-baru"', false)
+            ->assertSee('value="operator-baru@example.com"', false);
     }
 
     public function test_supervisor_cannot_delete_their_own_account(): void

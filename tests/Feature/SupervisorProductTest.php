@@ -34,6 +34,10 @@ class SupervisorProductTest extends TestCase
             ->assertOk()
             ->assertSee('AVF Needle 18G')
             ->assertSee('Blister Single Pack')
+            ->assertSee('id="createProductModal"', false)
+            ->assertSee('id="editProductModal"', false)
+            ->assertSee('placeholder="Contoh: AVF Needle 18G"', false)
+            ->assertSee('data-bs-target="#editProductModal"', false)
             ->assertViewHas(
                 'products',
                 fn ($products): bool => $products->total() === 1
@@ -51,6 +55,26 @@ class SupervisorProductTest extends TestCase
             'jenis_blister' => 'Blister 2-Pack',
             'target_pcs_per_box' => 50,
         ]);
+    }
+
+    public function test_product_creation_validation_reopens_the_modal_with_previous_input(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+
+        $this->actingAs($supervisor)
+            ->from(route('supervisor.products.index'))
+            ->post(route('supervisor.products.store'), [
+                'nama_produk' => '',
+                'jenis_blister' => 'Blister Example',
+                'modal_form' => 'create-product',
+            ])
+            ->assertRedirect(route('supervisor.products.index'))
+            ->assertSessionHasErrors(['nama_produk']);
+
+        $this->get(route('supervisor.products.index'))
+            ->assertOk()
+            ->assertSee('bootstrap.Modal.getOrCreateInstance(document.getElementById(\'createProductModal\')).show();', false)
+            ->assertSee('value="Blister Example"', false);
     }
 
     public function test_supervisor_cannot_delete_a_product_with_batch_history(): void
