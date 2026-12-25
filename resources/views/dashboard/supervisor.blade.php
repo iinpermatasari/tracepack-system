@@ -13,9 +13,6 @@
             min-width: 70px;
         }
 
-        .monitoring-chart {
-            min-height: 280px;
-        }
     </style>
 @endpush
 
@@ -54,7 +51,9 @@
                 <div class="card-body">
                     <div class="small text-muted">Hasil NG</div>
                     <div class="fs-4 fw-bold text-danger">{{ number_format($summary['qty_ng'], 0, ',', '.') }}</div>
-                    <div class="small text-muted">Pcs reject tercatat</div>
+                    <div class="small text-muted">
+                        Pcs reject tercatat{{ ! empty($filters['from']) || ! empty($filters['to']) ? ' sesuai rentang tanggal' : '' }}
+                    </div>
                 </div>
             </div>
         </div>
@@ -74,13 +73,13 @@
             <section class="card border-0 shadow-sm h-100" aria-labelledby="production-chart-heading">
                 <div class="card-header bg-white py-3">
                     <h5 id="production-chart-heading" class="fw-bold text-nipro mb-0">
-                        Hasil Produksi OK vs NG per Produk
+                        Total Hasil Produksi OK per Produk
                     </h5>
                 </div>
                 <div class="card-body">
-                    <div class="monitoring-chart">
+                    <div class="monitoring-chart" style="height: 220px; position: relative;">
                         <canvas id="production-chart" role="img"
-                                aria-label="Grafik hasil produksi OK dan NG berdasarkan produk"></canvas>
+                                aria-label="Grafik total hasil produksi OK berdasarkan produk; arahkan untuk melihat hasil NG"></canvas>
                     </div>
                 </div>
             </section>
@@ -92,7 +91,7 @@
                 </div>
                 <div class="card-body d-flex align-items-center justify-content-center">
                     @if (count($chartData['ng']['labels']) > 0)
-                        <div class="monitoring-chart w-100">
+                        <div class="monitoring-chart w-100" style="height: 220px; position: relative;">
                             <canvas id="ng-chart" role="img" aria-label="Grafik proporsi jumlah NG berdasarkan jenis"></canvas>
                         </div>
                     @else
@@ -241,7 +240,7 @@
     <script>
         const productionData = @json($chartData['production']);
         const ngData = @json($chartData['ng']);
-        const ngColors = ['#004397', '#dc3545', '#198754', '#6c757d', '#ffc107'];
+        const ngColors = ['#dc3545', '#fd7e14', '#ffc107', '#6f42c1', '#20c997', '#6c757d'];
 
         new Chart(document.getElementById('production-chart'), {
             type: 'bar',
@@ -253,11 +252,6 @@
                         data: productionData.ok,
                         backgroundColor: '#004397',
                     },
-                    {
-                        label: 'NG',
-                        data: productionData.ng,
-                        backgroundColor: '#dc3545',
-                    },
                 ],
             },
             options: {
@@ -266,6 +260,29 @@
                 scales: {
                     y: {
                         beginAtZero: true,
+                    },
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const productIndex = context.dataIndex;
+                                const ok = productionData.ok[productIndex] ?? 0;
+                                const ng = productionData.ng[productIndex] ?? 0;
+                                const total = ok + ng;
+                                const ngPercentage = total > 0
+                                    ? ((ng / total) * 100).toLocaleString('id-ID', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                    })
+                                    : '0,00';
+
+                                return [
+                                    `OK: ${ok.toLocaleString('id-ID')} pcs`,
+                                    `NG: ${ng.toLocaleString('id-ID')} pcs (${ngPercentage}%)`,
+                                ];
+                            },
+                        },
                     },
                 },
             },

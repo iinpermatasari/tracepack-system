@@ -46,6 +46,9 @@ class SupervisorOperatorTest extends TestCase
             ->assertSee('placeholder="Contoh: Andi Saputra"', false)
             ->assertSee('placeholder="Contoh: andi.saputra"', false)
             ->assertSee('data-bs-target="#editOperatorModal"', false)
+            ->assertSee('bi-people me-1', false)
+            ->assertSee('<li class="nav-item me-2">', false)
+            ->assertSee('class="nav-link active fw-semibold text-nipro"', false)
             ->assertViewHas(
                 'operators',
                 fn ($operators): bool => $operators->total() === 1

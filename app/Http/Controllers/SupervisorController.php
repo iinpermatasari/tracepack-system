@@ -38,7 +38,6 @@ class SupervisorController extends Controller
         $summary = [
             'batch_count' => BlisterInsert::count(),
             'qty_pass' => BlisterInsert::sum('qty_pass'),
-            'qty_ng' => BlisterInsert::sum('qty_ng'),
             'box_count' => Box::count(),
         ];
 
@@ -53,6 +52,9 @@ class SupervisorController extends Controller
             ->groupBy('product_id')
             ->orderBy('product_id')
             ->get();
+        $summary['qty_ng'] = (int) $productionStats->sum(
+            fn (BlisterInsert $stat): int => (int) $stat->total_ng,
+        );
 
         $ngStats = NgDetail::query()
             ->select('jenis_ng')
@@ -69,6 +71,22 @@ class SupervisorController extends Controller
             ->orderBy('jenis_ng')
             ->get();
 
+        $ngLabels = $ngStats->pluck('jenis_ng')->all();
+        $ngValues = $ngStats->map(fn (NgDetail $stat): int => (int) $stat->total_jumlah_ng)->all();
+        $unclassifiedNg = $summary['qty_ng'] - array_sum($ngValues);
+
+        if ($unclassifiedNg > 0) {
+            $unclassifiedLabel = 'Lainnya / Tidak Dirinci';
+            $unclassifiedIndex = array_search($unclassifiedLabel, $ngLabels, true);
+
+            if ($unclassifiedIndex === false) {
+                $ngLabels[] = $unclassifiedLabel;
+                $ngValues[] = $unclassifiedNg;
+            } else {
+                $ngValues[$unclassifiedIndex] += $unclassifiedNg;
+            }
+        }
+
         $chartData = [
             'production' => [
                 'labels' => $productionStats->map(fn (BlisterInsert $stat): string => $stat->product->nama_produk)->all(),
@@ -76,8 +94,8 @@ class SupervisorController extends Controller
                 'ng' => $productionStats->map(fn (BlisterInsert $stat): int => (int) $stat->total_ng)->all(),
             ],
             'ng' => [
-                'labels' => $ngStats->pluck('jenis_ng')->all(),
-                'values' => $ngStats->map(fn (NgDetail $stat): int => (int) $stat->total_jumlah_ng)->all(),
+                'labels' => $ngLabels,
+                'values' => $ngValues,
             ],
         ];
 

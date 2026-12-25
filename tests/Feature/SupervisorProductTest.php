@@ -38,6 +38,9 @@ class SupervisorProductTest extends TestCase
             ->assertSee('id="editProductModal"', false)
             ->assertSee('placeholder="Contoh: AVF Needle 18G"', false)
             ->assertSee('data-bs-target="#editProductModal"', false)
+            ->assertSee('bi-box-seam me-1', false)
+            ->assertSee('<li class="nav-item me-2">', false)
+            ->assertSee('class="nav-link active fw-semibold text-nipro"', false)
             ->assertViewHas(
                 'products',
                 fn ($products): bool => $products->total() === 1

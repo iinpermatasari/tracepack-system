@@ -45,7 +45,7 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('15/12/2026')
             ->assertSee('50 / 3.800 pcs')
             ->assertSee('3.880')
-            ->assertSee('Belum ada data NG tercatat')
+            ->assertSee('class="nav-link active fw-semibold text-nipro"', false)
             ->assertSee('progress-bar bg-primary', false)
             ->assertSee('aria-valuenow="1"', false)
             ->assertViewHas(
@@ -57,9 +57,14 @@ class SupervisorDashboardTest extends TestCase
             ->assertViewHas('summary', [
                 'batch_count' => 2,
                 'qty_pass' => 3880,
-                'qty_ng' => 5,
+                'qty_ng' => 2,
                 'box_count' => 2,
-            ]);
+            ])
+            ->assertViewHas(
+                'chartData',
+                fn (array $chartData): bool => $chartData['ng']['labels'] === ['Lainnya / Tidak Dirinci']
+                    && $chartData['ng']['values'] === [2],
+            );
     }
 
     public function test_supervisor_charts_group_results_and_apply_production_date_filters(): void
@@ -98,10 +103,26 @@ class SupervisorDashboardTest extends TestCase
                     'ng' => [7],
                 ],
                 'ng' => [
-                    'labels' => ['Seal Bocor / Terbuka'],
-                    'values' => [3],
+                    'labels' => ['Seal Bocor / Terbuka', 'Lainnya / Tidak Dirinci'],
+                    'values' => [3, 4],
                 ],
             ]);
+        $response->assertViewHas(
+            'summary',
+            fn (array $summary): bool => $summary['qty_ng'] === 7,
+        )->assertViewHas(
+            'chartData',
+            fn (array $chartData): bool => array_sum($chartData['ng']['values']) === 7,
+        );
+        $response->assertSee('Total Hasil Produksi OK per Produk')
+            ->assertSee('data: productionData.ok', false)
+            ->assertDontSee('data: productionData.ng', false)
+            ->assertDontSee("yAxisID: 'y1'", false)
+            ->assertSee('`OK: ${ok.toLocaleString(\'id-ID\')} pcs`', false)
+            ->assertSee('`NG: ${ng.toLocaleString(\'id-ID\')} pcs (${ngPercentage}%)`', false)
+            ->assertSee('beginAtZero: true', false)
+            ->assertSee("const ngColors = ['#dc3545', '#fd7e14', '#ffc107', '#6f42c1', '#20c997', '#6c757d'];", false)
+            ->assertSee('style="height: 220px; position: relative;"', false);
     }
 
     public function test_completed_batch_uses_success_progress_color(): void
