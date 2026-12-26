@@ -19,7 +19,8 @@ class Operator1Controller extends Controller
 
         $riwayatBlister = BlisterInsert::with(['product', 'user', 'ngDetails'])
             ->where('user_id', Auth::id())
-            ->latest()
+            ->orderByDesc('tanggal_produksi')
+            ->orderByDesc('id')
             ->take(10)
             ->get();
 

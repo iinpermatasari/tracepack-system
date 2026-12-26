@@ -11,6 +11,10 @@
 @endsection
 
 @section('content')
+    @php
+        $hasNgType = filled(old('jenis_ng'));
+    @endphp
+
     <!-- Header Info Station -->
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
         <div>
@@ -76,8 +80,13 @@
                                 <label for="operator_blister" class="form-label fw-semibold small">Operator Blister</label>
                                 <input type="text"
                                        id="operator_blister"
-                                       class="form-control bg-light"
-                                       value="{{ Auth::user()->name }}">
+                                       class="form-control bg-light text-muted"
+                                       value="{{ Auth::user()->name }}"
+                                       aria-describedby="operator_blister_help"
+                                       readonly>
+                                <div id="operator_blister_help" class="form-text small text-muted">
+                                    <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Terisi otomatis dari akun Anda.
+                                </div>
                             </div>
                             <div class="col-md-6">
                                 <label for="operator_moulding" class="form-label fw-semibold small">
@@ -88,7 +97,7 @@
                                        id="operator_moulding"
                                        class="form-control"
                                        value="{{ old('operator_moulding') }}"
-                                       placeholder="Masukkan nama op. moulding"
+                                       placeholder="Contoh: Andi"
                                        required>
                             </div>
                         </div>
@@ -131,8 +140,9 @@
                                            name="qty_ng"
                                            id="qty_ng"
                                            class="form-control form-select-sm"
-                                           value="{{ old('qty_ng', 0) }}"
-                                           min="0">
+                                           value="{{ $hasNgType ? old('qty_ng', 1) : 0 }}"
+                                           min="{{ $hasNgType ? 1 : 0 }}"
+                                           @disabled(! $hasNgType)>
                                 </div>
                             </div>
                         </div>
@@ -183,11 +193,11 @@
                                             </div>
                                         </td>
                                         <td>{{ \Carbon\Carbon::parse($item->tanggal_produksi)->format('d/m/Y') }}</td>
-                                        <td class="text-end fw-bold text-success">{{ number_format($item->qty_pass) }}</td>
+                                        <td class="text-end fw-bold text-success">{{ number_format($item->qty_pass, 0, ',', '.') }}</td>
                                         <td class="text-end">
                                             @if ($totalNg > 0)
                                                 <span class="text-danger fw-semibold" title="{{ $item->ngDetails->pluck('jenis_ng')->join(', ') }}">
-                                                    {{ number_format($totalNg) }}
+                                                    {{ number_format($totalNg, 0, ',', '.') }}
                                                 </span>
                                             @else
                                                 <span class="text-muted">0</span>
@@ -210,3 +220,36 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const jenisNgSelect = document.getElementById('jenis_ng');
+            const qtyNgInput = document.getElementById('qty_ng');
+
+            const syncNgQuantity = (focusQuantity = false) => {
+                const hasNgType = jenisNgSelect.value !== '';
+
+                qtyNgInput.disabled = !hasNgType;
+                qtyNgInput.min = hasNgType ? '1' : '0';
+
+                if (!hasNgType) {
+                    qtyNgInput.value = '0';
+
+                    return;
+                }
+
+                if (Number(qtyNgInput.value) < 1) {
+                    qtyNgInput.value = '1';
+                }
+
+                if (focusQuantity) {
+                    qtyNgInput.focus();
+                }
+            };
+
+            jenisNgSelect.addEventListener('change', () => syncNgQuantity(true));
+            syncNgQuantity();
+        })();
+    </script>
+@endpush
