@@ -32,16 +32,23 @@
             }
 
             .label-page {
+                width: 100%;
                 max-width: none;
-                border: 2px solid #000;
+                box-sizing: border-box;
+                border: 2px solid #004397;
                 box-shadow: none !important;
-            }
-
-            .label-page {
+                margin: 0 auto !important;
+                padding: 8mm !important;
+                break-inside: avoid;
+                page-break-inside: avoid;
+                break-after: page;
                 page-break-after: always;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
 
             .label-page:last-child {
+                break-after: auto;
                 page-break-after: auto;
             }
         }
@@ -79,7 +86,13 @@
                     <div class="small fw-bold text-nipro">PT NIPRO INDONESIA JAYA</div>
                     <h5 class="fw-bold mb-0">LABEL PACKING</h5>
                 </div>
-                <div class="text-end small text-muted">TracePack</div>
+                <div class="text-end">
+                    <div class="small text-muted">TracePack</div>
+                    <div class="small fw-bold text-nipro mt-1">ID Box: #{{ $box->id }}</div>
+                    <span class="badge fw-bold border bg-white mt-1 {{ $box->status_box === 'OK' ? 'border-success text-success' : 'border-warning text-dark' }}">
+                        {{ strtoupper($box->status_box) }}
+                    </span>
+                </div>
             </div>
 
             <dl class="row mb-0">

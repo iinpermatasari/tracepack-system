@@ -65,7 +65,7 @@
                             <div class="row g-3 mb-3">
                                 <div class="col-md-4">
                                     <label for="qty_per_box" class="form-label fw-semibold small">
-                                        Jumlah pcs dalam box <span class="text-danger">*</span>
+                                        Pcs / box <span class="text-danger">*</span>
                                     </label>
                                     <input type="number"
                                            name="qty_per_box"
@@ -78,7 +78,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label for="jumlah_box" class="form-label fw-semibold small">
-                                        Jumlah box yang dipacking <span class="text-danger">*</span>
+                                        Jml box <span class="text-danger">*</span>
                                     </label>
                                     <input type="number"
                                            name="jumlah_box"
@@ -90,7 +90,7 @@
                                 </div>
                                 <div class="col-md-4">
                                     <label for="tanggal_packing" class="form-label fw-semibold small">
-                                        Tanggal packing <span class="text-danger">*</span>
+                                        Tgl packing <span class="text-danger">*</span>
                                     </label>
                                     <input type="date"
                                            name="tanggal_packing"
@@ -140,9 +140,9 @@
                         <i class="bi bi-list-check me-1"></i> Batch Menunggu Packing
                     </h6>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
                     <table class="table table-hover align-middle mb-0">
-                        <thead class="table-light small text-secondary">
+                        <thead class="sticky-top bg-white small text-secondary">
                             <tr>
                                 <th class="ps-3">Batch / Produk</th>
                                 <th>Tanggal produksi</th>
@@ -167,8 +167,8 @@
                                             <div class="progress-bar bg-nipro" style="width: {{ $persentasePacking }}%"></div>
                                         </div>
                                     </td>
-                                    <td>{{ $batch->tanggal_produksi }}</td>
-                                    <td class="text-end pe-3 fw-semibold">{{ number_format($pcsTersisa) }}</td>
+                                    <td>{{ \Carbon\Carbon::parse($batch->tanggal_produksi)->format('d/m/Y') }}</td>
+                                    <td class="text-end pe-3 fw-semibold">{{ number_format($pcsTersisa, 0, ',', '.') }}</td>
                                 </tr>
                             @empty
                                 <tr>
@@ -200,8 +200,15 @@
                         <thead class="table-light small text-secondary">
                             <tr>
                                 <th class="ps-3" scope="col">
-                                    <span class="visually-hidden">Pilih box</span>
+                                    <div class="form-check mb-0">
+                                        <input type="checkbox"
+                                               class="form-check-input"
+                                               id="select-all-boxes"
+                                               aria-label="Pilih semua box di halaman ini">
+                                        <label class="form-check-label text-nowrap" for="select-all-boxes">Pilih Semua</label>
+                                    </div>
                                 </th>
+                                <th scope="col" class="text-nowrap">ID Box</th>
                                 <th class="ps-3">Batch / Produk</th>
                                 <th class="text-end">Pcs</th>
                                 <th>Status</th>
@@ -216,8 +223,9 @@
                                                class="form-check-input bulk-label-checkbox"
                                                name="boxes[]"
                                                value="{{ $box->id }}"
-                                               aria-label="Pilih box batch {{ $box->blisterInsert->no_batch }}">
+                                               aria-label="Pilih box #{{ $box->id }} batch {{ $box->blisterInsert->no_batch }}">
                                     </td>
+                                    <td class="fw-semibold text-nowrap">#{{ $box->id }}</td>
                                     <td class="ps-3">
                                         <div class="fw-semibold text-nipro">{{ $box->blisterInsert->no_batch }}</div>
                                         <div class="text-muted">{{ $box->blisterInsert->product->nama_produk }}</div>
@@ -238,7 +246,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-4">
+                                    <td colspan="6" class="text-center text-muted py-4">
                                         Belum ada box yang dicatat akun ini.
                                     </td>
                                 </tr>
@@ -247,6 +255,9 @@
                     </table>
                 </div>
                     </form>
+                    <div class="px-3 py-3 border-top bg-light d-flex flex-wrap justify-content-end">
+                        {{ $riwayatBox->links() }}
+                    </div>
                 @else
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
@@ -353,12 +364,24 @@
 
         const bulkLabelForm = document.getElementById('bulk-label-form');
         const printSelectedButton = document.getElementById('print-selected');
-        if (bulkLabelForm && printSelectedButton) {
+        const selectAllBoxesCheckbox = document.getElementById('select-all-boxes');
+        if (bulkLabelForm && printSelectedButton && selectAllBoxesCheckbox) {
             const updatePrintSelectedButton = () => {
-                printSelectedButton.disabled = !bulkLabelForm.querySelector('.bulk-label-checkbox:checked');
+                const checkboxes = [...bulkLabelForm.querySelectorAll('.bulk-label-checkbox')];
+                const selectedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+
+                printSelectedButton.disabled = selectedCount === 0;
+                selectAllBoxesCheckbox.checked = checkboxes.length > 0 && selectedCount === checkboxes.length;
+                selectAllBoxesCheckbox.indeterminate = selectedCount > 0 && selectedCount < checkboxes.length;
             };
 
             bulkLabelForm.addEventListener('change', updatePrintSelectedButton);
+            selectAllBoxesCheckbox.addEventListener('change', () => {
+                bulkLabelForm.querySelectorAll('.bulk-label-checkbox').forEach((checkbox) => {
+                    checkbox.checked = selectAllBoxesCheckbox.checked;
+                });
+                updatePrintSelectedButton();
+            });
             updatePrintSelectedButton();
         }
     </script>

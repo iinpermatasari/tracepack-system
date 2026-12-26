@@ -26,8 +26,8 @@ class Operator2Controller extends Controller
         $riwayatBox = Box::with(['blisterInsert.product'])
             ->where('user_id', Auth::id())
             ->latest()
-            ->take(10)
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('dashboard.operator2', compact('batchTersedia', 'riwayatBox'));
     }

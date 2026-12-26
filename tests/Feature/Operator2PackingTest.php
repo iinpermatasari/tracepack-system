@@ -16,8 +16,10 @@ class Operator2PackingTest extends TestCase
     public function test_dashboard_lists_batches_with_remaining_pcs_only(): void
     {
         $operator = $this->createUser('operator_2');
-        $availableBatch = $this->createBatch($operator, 'BATCH-AVAILABLE', 100);
+        $availableBatch = $this->createBatch($operator, 'BATCH-AVAILABLE', 3050);
         $completedBatch = $this->createBatch($operator, 'BATCH-COMPLETED', 50);
+        $this->createBox($operator, $availableBatch, 50);
+        $this->createBox($operator, $availableBatch, 50);
         $this->createBox($operator, $completedBatch, 50);
 
         $response = $this->actingAs($operator)
@@ -26,9 +28,38 @@ class Operator2PackingTest extends TestCase
 
         $response->assertSee('BATCH-AVAILABLE')
             ->assertSee('BATCH-COMPLETED')
+            ->assertSee('15/12/2026')
+            ->assertSee('2.950')
+            ->assertSee('max-height: 360px; overflow-y: auto;', false)
+            ->assertSee('class="sticky-top bg-white small text-secondary"', false)
             ->assertViewHas(
                 'batchTersedia',
                 fn ($batches): bool => $batches->modelKeys() === [$availableBatch->id],
+            );
+    }
+
+    public function test_dashboard_paginates_box_history_and_preserves_query_string(): void
+    {
+        $operator = $this->createUser('operator_2');
+        $batch = $this->createBatch($operator, 'BATCH-PAGINATION', 1000);
+
+        for ($boxNumber = 0; $boxNumber < 11; $boxNumber++) {
+            $this->createBox($operator, $batch, 50);
+        }
+
+        $this->actingAs($operator)
+            ->get(route('operator2.dashboard').'?filter=trace-check')
+            ->assertOk()
+            ->assertSee('ID Box')
+            ->assertSee('Pilih Semua')
+            ->assertSee('id="select-all-boxes"', false)
+            ->assertSee('id="print-selected"', false)
+            ->assertSee('filter=trace-check', false)
+            ->assertSee('page=2', false)
+            ->assertSee('class="page-link"', false)
+            ->assertViewHas(
+                'riwayatBox',
+                fn ($boxes): bool => $boxes->count() === 10 && $boxes->total() === 11,
             );
     }
 
@@ -63,9 +94,16 @@ class Operator2PackingTest extends TestCase
             ->assertSee('LOT-26A')
             ->assertSee('15/12/2026')
             ->assertSee('35')
+            ->assertSee('ID Box: #'.$box->id)
+            ->assertSee('OK')
             ->assertSee('Operator 2')
             ->assertSee('Cetak Semua Label')
             ->assertViewHas('boxes', fn ($boxes): bool => $boxes->modelKeys() === [$box->id]);
+
+        $this->get(route('operator2.boxes.label', $box))
+            ->assertOk()
+            ->assertSee('ID Box: #'.$box->id)
+            ->assertSee('OK');
     }
 
     public function test_box_quantity_cannot_exceed_product_box_capacity(): void
@@ -188,7 +226,7 @@ class Operator2PackingTest extends TestCase
         $operator = $this->createUser('operator_2');
         $batch = $this->createBatch($operator, 'LOT-REPRINT', 100);
         $firstBox = $this->createBox($operator, $batch, 25);
-        $secondBox = $this->createBox($operator, $batch, 50);
+        $secondBox = $this->createBox($operator, $batch, 50, 'Rework');
 
         $this->actingAs($operator)
             ->get(route('operator2.boxes.labels.bulk').'?'.http_build_query([
@@ -197,6 +235,10 @@ class Operator2PackingTest extends TestCase
             ->assertOk()
             ->assertSee('25 pcs')
             ->assertSee('50 pcs')
+            ->assertSee('ID Box: #'.$firstBox->id)
+            ->assertSee('ID Box: #'.$secondBox->id)
+            ->assertSee('OK')
+            ->assertSee('REWORK')
             ->assertViewHas('boxes', fn ($boxes): bool => $boxes->count() === 2);
     }
 
@@ -261,14 +303,14 @@ class Operator2PackingTest extends TestCase
         ]);
     }
 
-    private function createBox(User $operator, BlisterInsert $batch, int $quantity): Box
+    private function createBox(User $operator, BlisterInsert $batch, int $quantity, string $status = 'OK'): Box
     {
         return Box::create([
             'blister_insert_id' => $batch->id,
             'user_id' => $operator->id,
             'tanggal_packing' => '2026-12-15',
             'total_pcs_box' => $quantity,
-            'status_box' => 'OK',
+            'status_box' => $status,
         ]);
     }
 }
