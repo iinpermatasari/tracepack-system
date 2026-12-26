@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Master Operator')
+@section('title', 'Master Pengguna')
 
 @section('nav-menu')
     @include('dashboard.partials.supervisor-nav')
@@ -9,17 +9,17 @@
 @section('content')
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
         <div>
-            <h4 class="fw-bold text-nipro mb-1">Master Operator</h4>
-            <p class="text-muted mb-0">Kelola akun Operator 1 dan Operator 2.</p>
+            <h4 class="fw-bold text-nipro mb-1">Master Pengguna</h4>
+            <p class="text-muted mb-0">Kelola akun Supervisor, Operator 1, dan Operator 2.</p>
         </div>
         <button type="button" class="btn btn-nipro" data-bs-toggle="modal" data-bs-target="#createOperatorModal">
-            <i class="bi bi-person-plus me-1"></i> Tambah Operator
+            <i class="bi bi-person-plus me-1"></i> Tambah Pengguna
         </button>
     </div>
 
     <section class="card border-0 shadow-sm" aria-labelledby="operators-heading">
         <div class="card-header bg-white py-3">
-            <h5 id="operators-heading" class="fw-bold text-nipro mb-0">Daftar operator</h5>
+            <h5 id="operators-heading" class="fw-bold text-nipro mb-0">Daftar pengguna</h5>
         </div>
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -38,7 +38,15 @@
                             <td class="ps-3 fw-semibold">{{ $operator->name }}</td>
                             <td>{{ $operator->username }}</td>
                             <td>{{ $operator->email ?: '—' }}</td>
-                            <td>{{ $operator->role === 'operator_1' ? 'Operator 1' : 'Operator 2' }}</td>
+                            <td>
+                                <span class="badge {{ $operator->role === 'supervisor' ? 'bg-nipro' : 'bg-secondary' }}">
+                                    {{ match ($operator->role) {
+                                        'supervisor' => 'Supervisor',
+                                        'operator_1' => 'Operator 1',
+                                        'operator_2' => 'Operator 2',
+                                    } }}
+                                </span>
+                            </td>
                             <td class="text-end pe-3">
                                 <div class="d-inline-flex gap-2">
                                     <button type="button"
@@ -67,8 +75,8 @@
                     @empty
                         <tr>
                             <td colspan="5" class="text-center text-muted py-5">
-                                <strong>Belum ada akun operator.</strong>
-                                <div class="mt-1">Tambahkan akun operator untuk mengakses stasiun produksi.</div>
+                                <strong>Belum ada akun pengguna.</strong>
+                                <div class="mt-1">Tambahkan akun pengguna untuk mengakses TracePack.</div>
                             </td>
                         </tr>
                     @endforelse
@@ -84,17 +92,17 @@
 
     <div class="modal fade" id="createOperatorModal" tabindex="-1" aria-labelledby="createOperatorModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <div class="modal-content rounded-4">
                 <form action="{{ route('supervisor.operators.store') }}" method="POST">
                     @csrf
                     <input type="hidden" name="modal_form" value="create-operator">
-                    <div class="modal-header">
-                        <h5 class="modal-title fw-bold text-nipro" id="createOperatorModalLabel">Tambah Operator</h5>
+                    <div class="modal-header border-bottom bg-white">
+                        <h5 class="modal-title fw-bold text-nipro" id="createOperatorModalLabel">Tambah Pengguna</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label for="createOperatorName" class="form-label fw-semibold">Nama</label>
+                            <label for="createOperatorName" class="form-label fw-semibold">Nama <span class="text-danger">*</span></label>
                             <input type="text"
                                    name="name"
                                    id="createOperatorName"
@@ -111,7 +119,7 @@
                         </div>
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label for="createOperatorUsername" class="form-label fw-semibold">Username</label>
+                                <label for="createOperatorUsername" class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
                                 <input type="text"
                                        name="username"
                                        id="createOperatorUsername"
@@ -144,11 +152,12 @@
                         </div>
                         <div class="row g-3 mt-0">
                             <div class="col-md-6">
-                                <label for="createOperatorRole" class="form-label fw-semibold">Role operator</label>
+                                <label for="createOperatorRole" class="form-label fw-semibold">Role pengguna <span class="text-danger">*</span></label>
                                 <select name="role" id="createOperatorRole" class="form-select @if (old('modal_form') === 'create-operator' && $errors->has('role')) is-invalid @endif" required>
-                                    <option value="" disabled @selected(old('modal_form') !== 'create-operator' || old('role') === null)>Pilih role operator</option>
+                                    <option value="" disabled @selected(old('modal_form') !== 'create-operator' || old('role') === null)>Pilih role pengguna</option>
                                     <option value="operator_1" @selected(old('modal_form') === 'create-operator' && old('role') === 'operator_1')>Operator 1</option>
                                     <option value="operator_2" @selected(old('modal_form') === 'create-operator' && old('role') === 'operator_2')>Operator 2</option>
+                                    <option value="supervisor" @selected(old('modal_form') === 'create-operator' && old('role') === 'supervisor')>Supervisor</option>
                                 </select>
                                 @if (old('modal_form') === 'create-operator')
                                     @error('role')
@@ -157,26 +166,35 @@
                                 @endif
                             </div>
                             <div class="col-md-6">
-                                <label for="createOperatorPassword" class="form-label fw-semibold">Kata sandi</label>
-                                <input type="password"
-                                       name="password"
-                                       id="createOperatorPassword"
-                                       class="form-control @if (old('modal_form') === 'create-operator' && $errors->has('password')) is-invalid @endif"
-                                       placeholder="Minimal 8 karakter"
-                                       minlength="8"
-                                       autocomplete="new-password"
-                                       required>
-                                @if (old('modal_form') === 'create-operator')
-                                    @error('password')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                @endif
+                                <label for="createOperatorPassword" class="form-label fw-semibold">Kata sandi <span class="text-danger">*</span></label>
+                                <div class="input-group has-validation">
+                                    <input type="password"
+                                           name="password"
+                                           id="createOperatorPassword"
+                                           class="form-control @if (old('modal_form') === 'create-operator' && $errors->has('password')) is-invalid @endif"
+                                           placeholder="Minimal 8 karakter"
+                                           minlength="8"
+                                           autocomplete="new-password"
+                                           required>
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            data-toggle-password="createOperatorPassword"
+                                            aria-label="Tampilkan kata sandi"
+                                            aria-pressed="false">
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                    </button>
+                                    @if (old('modal_form') === 'create-operator')
+                                        @error('password')
+                                            <div class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div class="modal-footer">
+                    <div class="modal-footer border-top bg-light">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-nipro">Simpan Operator</button>
+                        <button type="submit" class="btn btn-nipro">Simpan Pengguna</button>
                     </div>
                 </form>
             </div>
@@ -185,7 +203,7 @@
 
     <div class="modal fade" id="editOperatorModal" tabindex="-1" aria-labelledby="editOperatorModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <div class="modal-content rounded-4">
                 <form id="editOperatorForm"
                       action="{{ old('modal_form') === 'edit-operator' && old('operator_id') ? route('supervisor.operators.update', old('operator_id')) : route('supervisor.operators.index') }}"
                       method="POST">
@@ -193,13 +211,13 @@
                     @method('PUT')
                     <input type="hidden" name="modal_form" value="edit-operator">
                     <input type="hidden" name="operator_id" id="editOperatorId" value="{{ old('modal_form') === 'edit-operator' ? old('operator_id') : '' }}">
-                    <div class="modal-header">
-                        <h5 class="modal-title fw-bold text-nipro" id="editOperatorModalLabel">Edit Operator</h5>
+                    <div class="modal-header border-bottom bg-white">
+                        <h5 class="modal-title fw-bold text-nipro" id="editOperatorModalLabel">Edit Pengguna</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label for="editOperatorName" class="form-label fw-semibold">Nama</label>
+                            <label for="editOperatorName" class="form-label fw-semibold">Nama <span class="text-danger">*</span></label>
                             <input type="text"
                                    name="name"
                                    id="editOperatorName"
@@ -216,7 +234,7 @@
                         </div>
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label for="editOperatorUsername" class="form-label fw-semibold">Username</label>
+                                <label for="editOperatorUsername" class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
                                 <input type="text"
                                        name="username"
                                        id="editOperatorUsername"
@@ -249,10 +267,11 @@
                         </div>
                         <div class="row g-3 mt-0">
                             <div class="col-md-6">
-                                <label for="editOperatorRole" class="form-label fw-semibold">Role operator</label>
+                                <label for="editOperatorRole" class="form-label fw-semibold">Role pengguna <span class="text-danger">*</span></label>
                                 <select name="role" id="editOperatorRole" class="form-select @if (old('modal_form') === 'edit-operator' && $errors->has('role')) is-invalid @endif" required>
                                     <option value="operator_1" @selected(old('modal_form') === 'edit-operator' && old('role') === 'operator_1')>Operator 1</option>
                                     <option value="operator_2" @selected(old('modal_form') === 'edit-operator' && old('role') === 'operator_2')>Operator 2</option>
+                                    <option value="supervisor" @selected(old('modal_form') === 'edit-operator' && old('role') === 'supervisor')>Supervisor</option>
                                 </select>
                                 @if (old('modal_form') === 'edit-operator')
                                     @error('role')
@@ -262,22 +281,31 @@
                             </div>
                             <div class="col-md-6">
                                 <label for="editOperatorPassword" class="form-label fw-semibold">Kata sandi <span class="text-muted">(opsional)</span></label>
-                                <input type="password"
-                                       name="password"
-                                       id="editOperatorPassword"
-                                       class="form-control @if (old('modal_form') === 'edit-operator' && $errors->has('password')) is-invalid @endif"
-                                       placeholder="Kosongkan jika tidak ingin mengganti"
-                                       minlength="8"
-                                       autocomplete="new-password">
-                                @if (old('modal_form') === 'edit-operator')
-                                    @error('password')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                @endif
+                                <div class="input-group has-validation">
+                                    <input type="password"
+                                           name="password"
+                                           id="editOperatorPassword"
+                                           class="form-control @if (old('modal_form') === 'edit-operator' && $errors->has('password')) is-invalid @endif"
+                                           placeholder="Kosongkan jika tidak ingin mengganti"
+                                           minlength="8"
+                                           autocomplete="new-password">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            data-toggle-password="editOperatorPassword"
+                                            aria-label="Tampilkan kata sandi"
+                                            aria-pressed="false">
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                    </button>
+                                    @if (old('modal_form') === 'edit-operator')
+                                        @error('password')
+                                            <div class="invalid-feedback">{{ $message }}</div>
+                                        @enderror
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div class="modal-footer">
+                    <div class="modal-footer border-top bg-light">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-nipro">Simpan Perubahan</button>
                     </div>
@@ -301,6 +329,28 @@
                 document.getElementById('editOperatorEmail').value = button.dataset.operatorEmail;
                 document.getElementById('editOperatorRole').value = button.dataset.operatorRole;
                 document.getElementById('editOperatorPassword').value = '';
+            });
+        });
+
+        document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+            const passwordInput = document.getElementById(button.dataset.togglePassword);
+            const eyeIcon = button.querySelector('i');
+
+            button.addEventListener('click', () => {
+                const isVisible = passwordInput.type === 'password';
+
+                passwordInput.type = isVisible ? 'text' : 'password';
+                button.setAttribute('aria-pressed', String(isVisible));
+                button.setAttribute('aria-label', isVisible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+                eyeIcon.classList.toggle('bi-eye', !isVisible);
+                eyeIcon.classList.toggle('bi-eye-slash', isVisible);
+            });
+
+            button.closest('.modal').addEventListener('hidden.bs.modal', () => {
+                passwordInput.type = 'password';
+                button.setAttribute('aria-pressed', 'false');
+                button.setAttribute('aria-label', 'Tampilkan kata sandi');
+                eyeIcon.classList.replace('bi-eye-slash', 'bi-eye');
             });
         });
 

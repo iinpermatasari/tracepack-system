@@ -34,6 +34,7 @@ class SupervisorProductTest extends TestCase
             ->assertOk()
             ->assertSee('AVF Needle 18G')
             ->assertSee('Blister Single Pack')
+            ->assertDontSee('Jumlah batch')
             ->assertSee('id="createProductModal"', false)
             ->assertSee('id="editProductModal"', false)
             ->assertSee('placeholder="Contoh: AVF Needle 18G"', false)

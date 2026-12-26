@@ -27,7 +27,6 @@
                     <tr>
                         <th class="ps-3">Nama produk</th>
                         <th>Jenis blister</th>
-                        <th class="text-end">Jumlah batch</th>
                         <th class="text-end pe-3">Aksi</th>
                     </tr>
                 </thead>
@@ -36,7 +35,6 @@
                         <tr>
                             <td class="ps-3 fw-semibold">{{ $product->nama_produk }}</td>
                             <td>{{ $product->jenis_blister }}</td>
-                            <td class="text-end">{{ number_format($product->blister_inserts_count, 0, ',', '.') }}</td>
                             <td class="text-end pe-3">
                                 <div class="d-inline-flex gap-2">
                                     <button type="button"
@@ -62,7 +60,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="text-center text-muted py-5">
+                            <td colspan="3" class="text-center text-muted py-5">
                                 <strong>Belum ada produk.</strong>
                                 <div class="mt-1">Tambahkan produk agar dapat dipilih saat pencatatan blister.</div>
                             </td>
@@ -80,17 +78,17 @@
 
     <div class="modal fade" id="createProductModal" tabindex="-1" aria-labelledby="createProductModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <div class="modal-content rounded-4">
                 <form action="{{ route('supervisor.products.store') }}" method="POST">
                     @csrf
                     <input type="hidden" name="modal_form" value="create-product">
-                    <div class="modal-header">
+                    <div class="modal-header border-bottom bg-white">
                         <h5 class="modal-title fw-bold text-nipro" id="createProductModalLabel">Tambah Produk</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label for="createProductName" class="form-label fw-semibold">Nama produk</label>
+                            <label for="createProductName" class="form-label fw-semibold">Nama produk <span class="text-danger">*</span></label>
                             <input type="text"
                                    name="nama_produk"
                                    id="createProductName"
@@ -106,7 +104,7 @@
                             @endif
                         </div>
                         <div>
-                            <label for="createProductBlister" class="form-label fw-semibold">Jenis blister</label>
+                            <label for="createProductBlister" class="form-label fw-semibold">Jenis blister <span class="text-danger">*</span></label>
                             <input type="text"
                                    name="jenis_blister"
                                    id="createProductBlister"
@@ -121,9 +119,12 @@
                                 @enderror
                             @endif
                         </div>
-                        <p class="small text-muted mt-3 mb-0">Kapasitas box untuk produk baru mengikuti standar 50 pcs per box.</p>
+                        <div class="alert alert-light border small text-muted py-2 px-3 mt-3 mb-0 d-flex align-items-center gap-2">
+                            <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
+                            <span>Kapasitas box untuk produk baru mengikuti standar 50 pcs per box.</span>
+                        </div>
                     </div>
-                    <div class="modal-footer">
+                    <div class="modal-footer border-top bg-light">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-nipro">Simpan Produk</button>
                     </div>
@@ -134,7 +135,7 @@
 
     <div class="modal fade" id="editProductModal" tabindex="-1" aria-labelledby="editProductModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <div class="modal-content rounded-4">
                 <form id="editProductForm"
                       action="{{ old('modal_form') === 'edit-product' && old('product_id') ? route('supervisor.products.update', old('product_id')) : route('supervisor.products.index') }}"
                       method="POST">
@@ -142,13 +143,13 @@
                     @method('PUT')
                     <input type="hidden" name="modal_form" value="edit-product">
                     <input type="hidden" name="product_id" id="editProductId" value="{{ old('modal_form') === 'edit-product' ? old('product_id') : '' }}">
-                    <div class="modal-header">
+                    <div class="modal-header border-bottom bg-white">
                         <h5 class="modal-title fw-bold text-nipro" id="editProductModalLabel">Edit Produk</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
                     <div class="modal-body">
                         <div class="mb-3">
-                            <label for="editProductName" class="form-label fw-semibold">Nama produk</label>
+                            <label for="editProductName" class="form-label fw-semibold">Nama produk <span class="text-danger">*</span></label>
                             <input type="text"
                                    name="nama_produk"
                                    id="editProductName"
@@ -164,7 +165,7 @@
                             @endif
                         </div>
                         <div>
-                            <label for="editProductBlister" class="form-label fw-semibold">Jenis blister</label>
+                            <label for="editProductBlister" class="form-label fw-semibold">Jenis blister <span class="text-danger">*</span></label>
                             <input type="text"
                                    name="jenis_blister"
                                    id="editProductBlister"
@@ -180,7 +181,7 @@
                             @endif
                         </div>
                     </div>
-                    <div class="modal-footer">
+                    <div class="modal-footer border-top bg-light">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
                         <button type="submit" class="btn btn-nipro">Simpan Perubahan</button>
                     </div>

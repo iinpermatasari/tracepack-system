@@ -4,7 +4,7 @@
     $isEditing = $operator !== null;
 @endphp
 
-@section('title', $isEditing ? 'Edit Operator' : 'Tambah Operator')
+@section('title', $isEditing ? 'Edit Pengguna' : 'Tambah Pengguna')
 
 @section('nav-menu')
     @include('dashboard.partials.supervisor-nav')
@@ -13,10 +13,10 @@
 @section('content')
     <div class="mb-4">
         <a href="{{ route('supervisor.operators.index') }}" class="small text-nipro text-decoration-none">
-            <i class="bi bi-arrow-left me-1"></i> Kembali ke master operator
+            <i class="bi bi-arrow-left me-1"></i> Kembali ke master pengguna
         </a>
-        <h4 class="fw-bold text-nipro mt-2 mb-1">{{ $isEditing ? 'Edit Operator' : 'Tambah Operator' }}</h4>
-        <p class="text-muted mb-0">Atur identitas, akses stasiun, dan kata sandi operator.</p>
+        <h4 class="fw-bold text-nipro mt-2 mb-1">{{ $isEditing ? 'Edit Pengguna' : 'Tambah Pengguna' }}</h4>
+        <p class="text-muted mb-0">Atur identitas, akses, dan kata sandi pengguna.</p>
     </div>
 
     <section class="card border-0 shadow-sm" aria-labelledby="operator-form-heading">
@@ -69,11 +69,12 @@
 
                 <div class="row g-3 mt-0">
                     <div class="col-md-6">
-                        <label for="role" class="form-label fw-semibold">Role operator</label>
+                        <label for="role" class="form-label fw-semibold">Role pengguna</label>
                         <select name="role" id="role" class="form-select" required>
-                            <option value="" disabled @selected(old('role', $operator?->role) === null)>Pilih role operator</option>
+                            <option value="" disabled @selected(old('role', $operator?->role) === null)>Pilih role pengguna</option>
                             <option value="operator_1" @selected(old('role', $operator?->role) === 'operator_1')>Operator 1</option>
                             <option value="operator_2" @selected(old('role', $operator?->role) === 'operator_2')>Operator 2</option>
+                            <option value="supervisor" @selected(old('role', $operator?->role) === 'supervisor')>Supervisor</option>
                         </select>
                     </div>
                     <div class="col-md-6">
@@ -96,7 +97,7 @@
 
                 <div class="d-flex gap-2 mt-4">
                     <button type="submit" class="btn btn-nipro">
-                        {{ $isEditing ? 'Simpan Perubahan' : 'Simpan Operator' }}
+                        {{ $isEditing ? 'Simpan Perubahan' : 'Simpan Pengguna' }}
                     </button>
                     <a href="{{ route('supervisor.operators.index') }}" class="btn btn-outline-secondary">Batal</a>
                 </div>

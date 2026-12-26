@@ -16,6 +16,6 @@
     <a class="nav-link {{ request()->routeIs('supervisor.operators.*') ? 'active fw-semibold text-nipro' : 'text-dark' }}"
        href="{{ route('supervisor.operators.index') }}"
        @if (request()->routeIs('supervisor.operators.*')) aria-current="page" @endif>
-        <i class="bi bi-people me-1"></i> Master Operator
+        <i class="bi bi-people me-1"></i> Master Pengguna
     </a>
 </li>

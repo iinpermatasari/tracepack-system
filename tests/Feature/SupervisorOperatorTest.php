@@ -6,6 +6,7 @@ use App\Models\BlisterInsert;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -41,6 +42,8 @@ class SupervisorOperatorTest extends TestCase
             ->assertSee('operator-baru')
             ->assertSee('operator-baru@example.com')
             ->assertSee('Operator 1')
+            ->assertSee('Master Pengguna')
+            ->assertSee('Tambah Pengguna')
             ->assertSee('id="createOperatorModal"', false)
             ->assertSee('id="editOperatorModal"', false)
             ->assertSee('placeholder="Contoh: Andi Saputra"', false)
@@ -51,8 +54,8 @@ class SupervisorOperatorTest extends TestCase
             ->assertSee('class="nav-link active fw-semibold text-nipro"', false)
             ->assertViewHas(
                 'operators',
-                fn ($operators): bool => $operators->total() === 1
-                    && $operators->first()->id === $operator->id,
+                fn ($operators): bool => $operators->total() === 2
+                    && $operators->contains(fn (User $listedUser): bool => $listedUser->id === $operator->id),
             );
 
         $this->put(route('supervisor.operators.update', $operator), [
@@ -86,7 +89,52 @@ class SupervisorOperatorTest extends TestCase
         $this->get(route('supervisor.operators.edit', $operator))->assertOk();
     }
 
-    public function test_operator_creation_rejects_duplicate_credentials_and_supervisor_role(): void
+    public function test_supervisor_accounts_can_be_created_and_assigned_to_existing_users(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+
+        $this->actingAs($supervisor)
+            ->post(route('supervisor.operators.store'), [
+                'name' => 'Supervisor Shift Malam',
+                'username' => 'supervisor-malam',
+                'email' => 'supervisor-malam@example.com',
+                'role' => 'supervisor',
+                'password' => 'password123',
+            ])
+            ->assertRedirect(route('supervisor.operators.index'));
+
+        $newSupervisor = User::where('username', 'supervisor-malam')->firstOrFail();
+        $operator = $this->createUser('operator_1');
+
+        $this->put(route('supervisor.operators.update', $operator), [
+            'name' => 'Operator Promosi',
+            'username' => 'operator-promosi',
+            'email' => 'operator-promosi@example.com',
+            'role' => 'supervisor',
+            'password' => '',
+        ])->assertRedirect(route('supervisor.operators.index'));
+
+        $this->assertDatabaseHas('users', [
+            'id' => $operator->id,
+            'name' => 'Operator Promosi',
+            'role' => 'supervisor',
+        ]);
+
+        $this->get(route('supervisor.operators.index'))
+            ->assertOk()
+            ->assertSee('Master Pengguna')
+            ->assertSee('Tambah Pengguna')
+            ->assertSee('Supervisor Shift Malam')
+            ->assertSee('Operator Promosi')
+            ->assertSee('class="badge bg-nipro"', false)
+            ->assertSee('<option value="supervisor"', false);
+
+        $this->get(route('supervisor.operators.edit', $newSupervisor))
+            ->assertOk()
+            ->assertSee('<option value="supervisor" selected', false);
+    }
+
+    public function test_operator_creation_rejects_duplicate_credentials(): void
     {
         $supervisor = $this->createUser('supervisor');
         $existingOperator = $this->createUser('operator_1');
@@ -101,9 +149,28 @@ class SupervisorOperatorTest extends TestCase
                 'password' => 'password123',
             ])
             ->assertRedirect(route('supervisor.operators.create'))
-            ->assertSessionHasErrors(['username', 'email', 'role']);
+            ->assertSessionHasErrors(['username', 'email']);
 
         $this->assertDatabaseCount('users', 2);
+    }
+
+    public function test_operator_creation_rejects_unsupported_roles(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+
+        $this->actingAs($supervisor)
+            ->from(route('supervisor.operators.index'))
+            ->post(route('supervisor.operators.store'), [
+                'name' => 'Pengguna Tidak Valid',
+                'username' => 'pengguna-tidak-valid',
+                'email' => 'pengguna-tidak-valid@example.com',
+                'role' => 'manager',
+                'password' => 'password123',
+            ])
+            ->assertRedirect(route('supervisor.operators.index'))
+            ->assertSessionHasErrors(['role']);
+
+        $this->assertDatabaseCount('users', 1);
     }
 
     public function test_operator_creation_validation_reopens_the_modal_with_previous_input(): void
@@ -139,6 +206,65 @@ class SupervisorOperatorTest extends TestCase
             ->assertForbidden();
 
         $this->assertModelExists($supervisor);
+    }
+
+    public function test_last_supervisor_cannot_change_their_role(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+
+        $this->actingAs($supervisor)
+            ->from(route('supervisor.operators.index'))
+            ->put(route('supervisor.operators.update', $supervisor), [
+                'name' => $supervisor->name,
+                'username' => $supervisor->username,
+                'email' => $supervisor->email,
+                'role' => 'operator_1',
+                'password' => '',
+                'modal_form' => 'edit-operator',
+                'operator_id' => $supervisor->id,
+            ])
+            ->assertRedirect(route('supervisor.operators.index'))
+            ->assertSessionHasErrors([
+                'role' => 'Role supervisor terakhir tidak dapat diubah.',
+            ]);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $supervisor->id,
+            'role' => 'supervisor',
+        ]);
+
+        $this->get(route('supervisor.operators.index'))
+            ->assertOk()
+            ->assertSee('bootstrap.Modal.getOrCreateInstance(editOperatorModal).show();', false);
+    }
+
+    public function test_last_supervisor_cannot_be_deleted_from_a_stale_supervisor_session(): void
+    {
+        $staleSupervisor = $this->createUser('supervisor');
+        $lastSupervisor = User::unguarded(fn (): User => User::create([
+            'name' => 'Supervisor Pengganti',
+            'username' => 'supervisor-pengganti',
+            'email' => 'supervisor-pengganti@example.com',
+            'password' => 'password123',
+            'role' => 'supervisor',
+        ]));
+
+        $this->actingAs($staleSupervisor);
+        DB::table('users')
+            ->where('id', $staleSupervisor->id)
+            ->update(['role' => 'operator_1']);
+
+        $this->from(route('supervisor.operators.index'))
+            ->delete(route('supervisor.operators.destroy', $lastSupervisor))
+            ->assertRedirect(route('supervisor.operators.index'))
+            ->assertSessionHasErrors([
+                'operator' => 'Akun supervisor terakhir tidak dapat dihapus.',
+            ]);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $lastSupervisor->id,
+            'role' => 'supervisor',
+        ]);
     }
 
     public function test_operator_with_production_history_cannot_be_deleted(): void

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,7 +14,7 @@ use Illuminate\Validation\Rule;
 
 class SupervisorOperatorController extends Controller
 {
-    private const ROLES = ['operator_1', 'operator_2'];
+    private const ROLES = ['operator_1', 'operator_2', 'supervisor'];
 
     public function index(): View
     {
@@ -50,19 +51,19 @@ class SupervisorOperatorController extends Controller
 
         return redirect()
             ->route('supervisor.operators.index')
-            ->with('success', 'Akun operator berhasil ditambahkan.');
+            ->with('success', 'Akun pengguna berhasil ditambahkan.');
     }
 
     public function edit(User $operator): View
     {
-        $this->ensureOperator($operator);
+        $this->ensureManagedAccount($operator);
 
         return view('dashboard.master-operators.form', compact('operator'));
     }
 
     public function update(Request $request, User $operator): RedirectResponse
     {
-        $this->ensureOperator($operator);
+        $this->ensureManagedAccount($operator);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -72,33 +73,58 @@ class SupervisorOperatorController extends Controller
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
-        $operator->name = $validated['name'];
-        $operator->username = $validated['username'];
-        if (array_key_exists('email', $validated)) {
-            $operator->email = $validated['email'];
-        }
-        $operator->role = $validated['role'];
+        return DB::transaction(function () use ($operator, $validated): RedirectResponse {
+            $supervisors = $this->lockSupervisorAccounts();
+            $lockedOperator = User::query()
+                ->lockForUpdate()
+                ->findOrFail($operator->getKey());
+            $this->ensureManagedAccount($lockedOperator);
 
-        if (! empty($validated['password'])) {
-            $operator->password = Hash::make($validated['password']);
-        }
+            if (
+                $lockedOperator->role === 'supervisor'
+                && $validated['role'] !== 'supervisor'
+                && $supervisors->count() <= 1
+            ) {
+                return back()
+                    ->withErrors(['role' => 'Role supervisor terakhir tidak dapat diubah.'])
+                    ->withInput();
+            }
 
-        $operator->save();
+            $lockedOperator->name = $validated['name'];
+            $lockedOperator->username = $validated['username'];
+            if (array_key_exists('email', $validated)) {
+                $lockedOperator->email = $validated['email'];
+            }
+            $lockedOperator->role = $validated['role'];
 
-        return redirect()
-            ->route('supervisor.operators.index')
-            ->with('success', 'Akun operator berhasil diperbarui.');
+            if (! empty($validated['password'])) {
+                $lockedOperator->password = Hash::make($validated['password']);
+            }
+
+            $lockedOperator->save();
+
+            return redirect()
+                ->route('supervisor.operators.index')
+                ->with('success', 'Akun pengguna berhasil diperbarui.');
+        });
     }
 
     public function destroy(User $operator): RedirectResponse
     {
-        abort_if((int) $operator->getKey() === (int) Auth::id(), 403);
-
         return DB::transaction(function () use ($operator): RedirectResponse {
+            $supervisors = $this->lockSupervisorAccounts();
             $lockedOperator = User::query()
                 ->lockForUpdate()
                 ->findOrFail($operator->getKey());
-            $this->ensureOperator($lockedOperator);
+            $this->ensureManagedAccount($lockedOperator);
+
+            abort_if((int) $lockedOperator->getKey() === (int) Auth::id(), 403);
+
+            if ($lockedOperator->role === 'supervisor' && $supervisors->count() <= 1) {
+                return back()->withErrors([
+                    'operator' => 'Akun supervisor terakhir tidak dapat dihapus.',
+                ]);
+            }
 
             if ($lockedOperator->blisterInserts()->exists() || $lockedOperator->boxes()->exists()) {
                 return back()->withErrors([
@@ -110,12 +136,24 @@ class SupervisorOperatorController extends Controller
 
             return redirect()
                 ->route('supervisor.operators.index')
-                ->with('success', 'Akun operator berhasil dihapus.');
+                ->with('success', 'Akun pengguna berhasil dihapus.');
         });
     }
 
-    private function ensureOperator(User $operator): void
+    /**
+     * @return Collection<int, User>
+     */
+    private function lockSupervisorAccounts(): Collection
     {
-        abort_unless(in_array($operator->role, self::ROLES, true), 404);
+        return User::query()
+            ->where('role', 'supervisor')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id']);
+    }
+
+    private function ensureManagedAccount(User $user): void
+    {
+        abort_unless(in_array($user->role, self::ROLES, true), 404);
     }
 }
