@@ -30,6 +30,51 @@
         .monitoring-pagination .page-link:focus {
             box-shadow: 0 0 0 0.25rem rgba(0, 67, 151, 0.25);
         }
+
+        .ng-chart-visual {
+            flex: 0 0 180px;
+            height: 180px;
+            position: relative;
+            width: 180px;
+        }
+
+        .ng-chart-legend {
+            max-height: 220px;
+            min-width: 0;
+            overflow-y: auto;
+        }
+
+        .ng-chart-legend-item {
+            border-bottom: 1px solid #e8edf2;
+            padding: 0.3rem 0;
+        }
+
+        .ng-chart-legend-item:last-child {
+            border-bottom: 0;
+        }
+
+        .ng-chart-legend-label {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .ng-chart-swatch {
+            border-radius: 50%;
+            flex: 0 0 9px;
+            height: 9px;
+            width: 9px;
+        }
+
+        @media (max-width: 575.98px) {
+            .ng-chart-layout {
+                flex-direction: column;
+            }
+
+            .ng-chart-legend {
+                max-height: 180px;
+                width: 100%;
+            }
+        }
     </style>
 @endpush
 
@@ -106,10 +151,15 @@
                 <div class="card-header bg-white py-3">
                     <h5 id="ng-chart-heading" class="fw-bold text-nipro mb-0">Proporsi Jenis NG Terbanyak</h5>
                 </div>
-                <div class="card-body d-flex align-items-center justify-content-center">
+                <div class="card-body d-flex align-items-center">
                     @if (count($chartData['ng']['labels']) > 0)
-                        <div class="monitoring-chart w-100" style="height: 220px; position: relative;">
-                            <canvas id="ng-chart" role="img" aria-label="Grafik proporsi jumlah NG berdasarkan jenis"></canvas>
+                        <div class="ng-chart-layout d-flex align-items-center gap-3 w-100">
+                            <div class="ng-chart-visual">
+                                <canvas id="ng-chart" role="img" aria-label="Grafik proporsi jumlah NG berdasarkan jenis"></canvas>
+                            </div>
+                            <ul id="ng-chart-legend"
+                                class="ng-chart-legend list-unstyled flex-grow-1 mb-0"
+                                aria-label="Rincian jenis NG"></ul>
                         </div>
                     @else
                         <p class="text-muted text-center mb-0" role="status">Belum ada data NG tercatat</p>
@@ -246,10 +296,7 @@
 
         @if ($batches->hasPages())
             <div class="px-3 py-3 border-top bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span class="small text-muted">
-                    Showing {{ $batches->firstItem() }} to {{ $batches->lastItem() }} of {{ $batches->total() }} results
-                </span>
-                <div class="monitoring-pagination">
+                <div class="monitoring-pagination flex-grow-1">
                     {{ $batches->links() }}
                 </div>
             </div>
@@ -273,6 +320,7 @@
                         label: 'OK',
                         data: productionData.ok,
                         backgroundColor: '#004397',
+                        borderRadius: 6,
                     },
                 ],
             },
@@ -282,9 +330,18 @@
                 scales: {
                     y: {
                         beginAtZero: true,
+                        ticks: {
+                            callback: (value) => value.toLocaleString('id-ID'),
+                        },
+                    },
+                    x: {
+                        grid: {
+                            display: false,
+                        },
                     },
                 },
                 plugins: {
+                    legend: { display: false },
                     tooltip: {
                         callbacks: {
                             label: (context) => {
@@ -311,20 +368,55 @@
         });
 
         const ngChart = document.getElementById('ng-chart');
-        if (ngChart) {
+        const ngChartLegend = document.getElementById('ng-chart-legend');
+        if (ngChart && ngChartLegend) {
+            const ngBackgroundColors = ngData.labels.map((_, index) => ngColors[index % ngColors.length]);
+            const totalNg = ngData.values.reduce((total, value) => total + value, 0);
+
             new Chart(ngChart, {
                 type: 'doughnut',
                 data: {
                     labels: ngData.labels,
                     datasets: [{
                         data: ngData.values,
-                        backgroundColor: ngData.labels.map((_, index) => ngColors[index % ngColors.length]),
+                        backgroundColor: ngBackgroundColors,
                     }],
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                    },
                 },
+            });
+
+            ngData.labels.forEach((label, index) => {
+                const value = ngData.values[index] ?? 0;
+                const percentage = totalNg > 0 ? (value / totalNg) * 100 : 0;
+                const item = document.createElement('li');
+                const labelGroup = document.createElement('div');
+                const swatch = document.createElement('span');
+                const labelText = document.createElement('span');
+                const valueGroup = document.createElement('div');
+                const quantity = document.createElement('div');
+                const percent = document.createElement('div');
+
+                item.className = 'ng-chart-legend-item d-flex align-items-center justify-content-between gap-2';
+                labelGroup.className = 'ng-chart-legend-label d-flex align-items-start gap-2';
+                swatch.className = 'ng-chart-swatch mt-1';
+                swatch.style.backgroundColor = ngBackgroundColors[index];
+                labelText.textContent = label;
+                valueGroup.className = 'small text-end text-nowrap d-flex align-items-center gap-1';
+                quantity.className = 'fw-semibold';
+                quantity.textContent = `${value.toLocaleString('id-ID')} pcs`;
+                percent.className = 'text-muted';
+                percent.textContent = `/ ${percentage.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`;
+
+                labelGroup.append(swatch, labelText);
+                valueGroup.append(quantity, percent);
+                item.append(labelGroup, valueGroup);
+                ngChartLegend.append(item);
             });
         }
     </script>

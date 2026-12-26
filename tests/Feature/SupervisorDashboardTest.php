@@ -93,7 +93,7 @@ class SupervisorDashboardTest extends TestCase
             ->get(route('supervisor.dashboard', $filters));
 
         $response->assertOk()
-            ->assertSee('Showing 1 to 10 of 12 results')
+            ->assertSee('Showing', false)
             ->assertSee('class="pagination"', false)
             ->assertSee('class="page-item active"', false)
             ->assertSee('.monitoring-pagination .page-item.active .page-link', false)
@@ -109,6 +109,8 @@ class SupervisorDashboardTest extends TestCase
                     && str_contains($batches->url(2), 'status=OK')
                     && str_contains($batches->url(2), 'page=2'),
             );
+
+        $this->assertSame(1, substr_count($response->getContent(), 'Showing'));
     }
 
     public function test_supervisor_charts_group_results_and_apply_production_date_filters(): void
@@ -165,6 +167,14 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('`OK: ${ok.toLocaleString(\'id-ID\')} pcs`', false)
             ->assertSee('`NG: ${ng.toLocaleString(\'id-ID\')} pcs (${ngPercentage}%)`', false)
             ->assertSee('beginAtZero: true', false)
+            ->assertSee('callback: (value) => value.toLocaleString(\'id-ID\')', false)
+            ->assertSee('borderRadius: 6', false)
+            ->assertSee('grid: {', false)
+            ->assertSee('display: false', false)
+            ->assertSee('id="ng-chart-legend"', false)
+            ->assertSee('const totalNg = ngData.values.reduce', false)
+            ->assertSee('quantity.textContent = `${value.toLocaleString(\'id-ID\')} pcs`;', false)
+            ->assertSee('percent.textContent = `/ ${percentage.toLocaleString(\'id-ID\', { maximumFractionDigits: 1 })}%`;', false)
             ->assertSee("const ngColors = ['#dc3545', '#fd7e14', '#ffc107', '#6f42c1', '#20c997', '#6c757d'];", false)
             ->assertSee('style="height: 220px; position: relative;"', false);
     }
