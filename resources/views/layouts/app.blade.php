@@ -40,17 +40,34 @@
 </head>
 <body>
 
-   
+    @php
+        $brandHomeRoute = route('login');
+        if (Auth::check()) {
+            $brandHomeRoute = match (Auth::user()->role) {
+                'operator_1' => route('operator1.dashboard'),
+                'operator_2' => route('operator2.dashboard'),
+                'supervisor' => route('supervisor.dashboard'),
+                default => route('login'),
+            };
+        }
+    @endphp
+
     <nav class="navbar navbar-expand-lg navbar-nipro sticky-top shadow-sm py-2">
         <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ $brandHomeRoute }}">
                 <img src="{{ asset('images/logo-nipro.png') }}" alt="Logo Nipro" height="24">
                 <span class="text-muted opacity-25">|</span>
                 <img src="{{ asset('images/logo-tracepack.png') }}" alt="Logo TracePack" height="28">
                 <span class="fw-bold text-nipro ms-1">TracePack</span>
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+            <button class="navbar-toggler"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#navbarContent"
+                    aria-label="Toggle navigation"
+                    aria-controls="navbarContent"
+                    aria-expanded="false">
                 <span class="navbar-toggler-icon"></span>
             </button>
 

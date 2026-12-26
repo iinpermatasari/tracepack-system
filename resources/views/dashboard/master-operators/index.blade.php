@@ -48,7 +48,7 @@
                                 </span>
                             </td>
                             <td class="text-end pe-3">
-                                <div class="d-inline-flex gap-2">
+                                <div class="d-inline-flex align-items-center gap-2">
                                     <button type="button"
                                             class="btn btn-sm btn-outline-primary"
                                             data-bs-toggle="modal"
@@ -62,13 +62,17 @@
                                             data-update-url="{{ route('supervisor.operators.update', $operator) }}">
                                         Edit
                                     </button>
-                                    <form action="{{ route('supervisor.operators.destroy', $operator) }}"
-                                          method="POST"
-                                          onsubmit="return confirm('Yakin ingin menghapus akun pengguna ini?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
-                                    </form>
+                                    @if ((int) $operator->id === (int) Auth::id())
+                                        <span class="badge bg-light text-muted border">Akun aktif</span>
+                                    @else
+                                        <form action="{{ route('supervisor.operators.destroy', $operator) }}"
+                                              method="POST"
+                                              onsubmit="return confirm('Yakin ingin menghapus akun pengguna ini?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

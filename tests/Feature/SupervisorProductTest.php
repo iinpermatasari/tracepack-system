@@ -42,11 +42,7 @@ class SupervisorProductTest extends TestCase
             ->assertSee('bi-box-seam me-1', false)
             ->assertSee('<li class="nav-item me-2">', false)
             ->assertSee('class="nav-link active fw-semibold text-nipro"', false)
-            ->assertViewHas(
-                'products',
-                fn ($products): bool => $products->total() === 1
-                    && $products->first()->blister_inserts_count === 0,
-            );
+            ->assertViewHas('products', fn ($products): bool => $products->total() === 1);
 
         $this->put(route('supervisor.products.update', $product), [
             'nama_produk' => 'AVF Needle 18G Updated',

@@ -189,7 +189,7 @@
                                                 Op. Blister: {{ $item->user->name }}
                                             </div>
                                             <div class="text-muted" style="font-size: 0.75rem;">
-                                                Op. Moulding: {{ $item->operator_moulding }}
+                                                Op. Moulding: {{ ucwords(strtolower($item->operator_moulding)) }}
                                             </div>
                                         </td>
                                         <td>{{ \Carbon\Carbon::parse($item->tanggal_produksi)->format('d/m/Y') }}</td>

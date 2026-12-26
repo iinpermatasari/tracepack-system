@@ -7,6 +7,7 @@ use App\Models\NgDetail;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class Operator1BlisterStoreTest extends TestCase
@@ -131,7 +132,7 @@ class Operator1BlisterStoreTest extends TestCase
             'product_id' => $product->id,
             'no_batch' => 'NEWER-FIRST',
             'tanggal_produksi' => '2026-12-26',
-            'operator_moulding' => 'Andi',
+            'operator_moulding' => 'aNDI',
             'qty_pass' => 4100,
             'qty_ng' => 1250,
         ]);
@@ -178,10 +179,65 @@ class Operator1BlisterStoreTest extends TestCase
                 'NEWER-FIRST',
                 'OLDER-PRODUCTION',
             ])
+            ->assertSee('Op. Moulding: Andi')
             ->assertSee('4.100')
             ->assertSee('1.250')
             ->assertSee('2.950')
             ->assertSee('1.500');
+    }
+
+    #[DataProvider('invalidNgCombinations')]
+    public function test_ng_type_and_quantity_must_be_validly_paired(
+        ?string $jenisNg,
+        ?int $qtyNg,
+        string $expectedError,
+    ): void {
+        $user = $this->createOperator();
+        $product = $this->createProduct();
+        $payload = $this->validProductionPayload($product);
+        $payload['jenis_ng'] = $jenisNg;
+        $payload['qty_ng'] = $qtyNg;
+
+        $this->actingAs($user)
+            ->from(route('operator1.dashboard'))
+            ->post(route('operator1.blister.store'), $payload)
+            ->assertRedirect(route('operator1.dashboard'))
+            ->assertSessionHasErrors($expectedError);
+
+        $this->assertDatabaseCount('blister_inserts', 0);
+        $this->assertDatabaseCount('ng_details', 0);
+    }
+
+    public static function invalidNgCombinations(): array
+    {
+        return [
+            'positive quantity requires a type' => [null, 3, 'jenis_ng'],
+            'selected type requires a quantity' => ['Lainnya', null, 'qty_ng'],
+            'selected type requires a positive quantity' => ['Lainnya', 0, 'qty_ng'],
+            'type must be from the supported list' => ['Jenis NG bebas', 3, 'jenis_ng'],
+        ];
+    }
+
+    public function test_empty_ng_type_and_zero_or_missing_quantity_are_allowed(): void
+    {
+        $user = $this->createOperator();
+        $product = $this->createProduct();
+
+        foreach ([0, null] as $index => $qtyNg) {
+            $payload = $this->validProductionPayload($product);
+            $payload['no_batch'] = '26L15-NG-'.$index;
+            $payload['jenis_ng'] = null;
+            $payload['qty_ng'] = $qtyNg;
+
+            $this->actingAs($user)
+                ->post(route('operator1.blister.store'), $payload)
+                ->assertRedirect(route('operator1.dashboard'))
+                ->assertSessionHasNoErrors();
+        }
+
+        $this->assertDatabaseCount('blister_inserts', 2);
+        $this->assertDatabaseCount('ng_details', 0);
+        $this->assertDatabaseHas('blister_inserts', ['qty_ng' => 0]);
     }
 
     public function test_operator_moulding_name_is_required_to_store_a_batch(): void
@@ -210,5 +266,39 @@ class Operator1BlisterStoreTest extends TestCase
             ->assertSessionHasErrors('operator_moulding');
 
         $this->assertDatabaseCount('blister_inserts', 0);
+    }
+
+    private function createOperator(): User
+    {
+        return User::unguarded(fn (): User => User::create([
+            'name' => 'Operator Blister',
+            'username' => 'operator-blister',
+            'email' => 'operator-blister@example.com',
+            'password' => 'password123',
+            'role' => 'operator_1',
+        ]));
+    }
+
+    private function createProduct(): Product
+    {
+        return Product::create([
+            'nama_produk' => 'AVF Needle 16G',
+            'jenis_blister' => 'Blister Single Pack',
+            'target_pcs_per_box' => 50,
+        ]);
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function validProductionPayload(Product $product): array
+    {
+        return [
+            'product_id' => $product->id,
+            'no_batch' => '26L15-VALID',
+            'tanggal_produksi' => '2026-12-15',
+            'operator_moulding' => 'Andi',
+            'qty_pass' => 100,
+        ];
     }
 }

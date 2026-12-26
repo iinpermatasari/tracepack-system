@@ -79,6 +79,10 @@
 @endpush
 
 @section('content')
+    @php
+        $hasProductionDateFilter = ! empty($filters['from']) || ! empty($filters['to']);
+    @endphp
+
     <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
         <div>
             <h4 class="fw-bold text-nipro mb-1">Monitoring Produksi</h4>
@@ -95,7 +99,9 @@
                 <div class="card-body">
                     <div class="small text-muted">Total batch</div>
                     <div class="fs-4 fw-bold text-nipro">{{ number_format($summary['batch_count'], 0, ',', '.') }}</div>
-                    <div class="small text-muted">Seluruh data produksi</div>
+                    <div class="small text-muted">
+                        {{ $hasProductionDateFilter ? 'Sesuai rentang tanggal produksi' : 'Seluruh data produksi' }}
+                    </div>
                 </div>
             </div>
         </div>
@@ -104,7 +110,9 @@
                 <div class="card-body">
                     <div class="small text-muted">Hasil OK</div>
                     <div class="fs-4 fw-bold text-success">{{ number_format($summary['qty_pass'], 0, ',', '.') }}</div>
-                    <div class="small text-muted">Pcs tercatat dari Operator 1</div>
+                    <div class="small text-muted">
+                        {{ $hasProductionDateFilter ? 'Sesuai rentang tanggal produksi' : 'Pcs tercatat dari Operator 1' }}
+                    </div>
                 </div>
             </div>
         </div>
@@ -114,7 +122,7 @@
                     <div class="small text-muted">Hasil NG</div>
                     <div class="fs-4 fw-bold text-danger">{{ number_format($summary['qty_ng'], 0, ',', '.') }}</div>
                     <div class="small text-muted">
-                        Pcs reject tercatat{{ ! empty($filters['from']) || ! empty($filters['to']) ? ' sesuai rentang tanggal' : '' }}
+                        {{ $hasProductionDateFilter ? 'Sesuai rentang tanggal produksi' : 'Pcs reject tercatat' }}
                     </div>
                 </div>
             </div>
@@ -124,7 +132,9 @@
                 <div class="card-body">
                     <div class="small text-muted">Box tercatat</div>
                     <div class="fs-4 fw-bold text-dark">{{ number_format($summary['box_count'], 0, ',', '.') }}</div>
-                    <div class="small text-muted">Seluruh data packing</div>
+                    <div class="small text-muted">
+                        {{ $hasProductionDateFilter ? 'Dari batch dalam rentang produksi' : 'Seluruh data packing' }}
+                    </div>
                 </div>
             </div>
         </div>

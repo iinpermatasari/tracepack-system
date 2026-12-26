@@ -13,7 +13,6 @@ class SupervisorProductController extends Controller
     public function index(): View
     {
         $products = Product::query()
-            ->withCount('blisterInserts')
             ->orderBy('nama_produk')
             ->paginate(15);
 

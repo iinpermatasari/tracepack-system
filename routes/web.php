@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 // 1. Jalur Autentikasi (Bisa diakses sebelum login)
 Route::get('/', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // 2. Ruang Kerja Operator 1 (Blister Insert & NG)

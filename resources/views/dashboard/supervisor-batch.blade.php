@@ -94,11 +94,11 @@
                         </div>
                         <div class="col-md-6">
                             <div class="small text-muted mb-1">Hasil OK</div>
-                            <div class="fw-semibold text-success">{{ number_format($batch->qty_pass) }} pcs</div>
+                            <div class="fw-semibold text-success">{{ number_format($batch->qty_pass, 0, ',', '.') }} pcs</div>
                         </div>
                         <div class="col-md-6">
                             <div class="small text-muted mb-1">Hasil NG</div>
-                            <div class="fw-semibold text-danger">{{ number_format($batch->qty_ng) }} pcs</div>
+                            <div class="fw-semibold text-danger">{{ number_format($batch->qty_ng, 0, ',', '.') }} pcs</div>
                         </div>
                     </div>
 
@@ -106,7 +106,7 @@
                     @forelse ($batch->ngDetails as $detail)
                         <div class="d-flex justify-content-between border-top py-2 small">
                             <span>{{ $detail->jenis_ng }}</span>
-                            <span class="fw-semibold">{{ number_format($detail->jumlah_ng) }} pcs</span>
+                            <span class="fw-semibold">{{ number_format($detail->jumlah_ng, 0, ',', '.') }} pcs</span>
                         </div>
                     @empty
                         <p class="small text-muted mb-0">Tidak ada rincian NG untuk batch ini.</p>
@@ -142,7 +142,7 @@
                                 <tr>
                                     <td class="ps-3 fw-semibold">#{{ $box->id }}</td>
                                     <td>{{ $box->tanggal_packing->format('d/m/Y') }}</td>
-                                    <td class="text-end">{{ number_format($box->total_pcs_box) }}</td>
+                                    <td class="text-end">{{ number_format($box->total_pcs_box, 0, ',', '.') }}</td>
                                     <td>
                                         <span class="badge {{ $box->status_box === 'OK' ? 'text-bg-success' : 'text-bg-warning' }}">
                                             {{ $box->status_box }}

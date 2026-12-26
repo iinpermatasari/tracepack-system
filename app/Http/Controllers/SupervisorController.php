@@ -35,12 +35,6 @@ class SupervisorController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $summary = [
-            'batch_count' => BlisterInsert::count(),
-            'qty_pass' => BlisterInsert::sum('qty_pass'),
-            'box_count' => Box::count(),
-        ];
-
         $productionQuery = BlisterInsert::query()
             ->with('product:id,nama_produk')
             ->select('product_id')
@@ -52,9 +46,25 @@ class SupervisorController extends Controller
             ->groupBy('product_id')
             ->orderBy('product_id')
             ->get();
-        $summary['qty_ng'] = (int) $productionStats->sum(
-            fn (BlisterInsert $stat): int => (int) $stat->total_ng,
-        );
+
+        $summaryBatches = BlisterInsert::query();
+        $this->applyProductionDateFilters($summaryBatches, $filters);
+
+        $summary = [
+            'batch_count' => $summaryBatches->count(),
+            'qty_pass' => (int) $productionStats->sum(
+                fn (BlisterInsert $stat): int => (int) $stat->total_ok,
+            ),
+            'qty_ng' => (int) $productionStats->sum(
+                fn (BlisterInsert $stat): int => (int) $stat->total_ng,
+            ),
+            'box_count' => Box::query()
+                ->whereHas(
+                    'blisterInsert',
+                    fn (Builder $batchQuery): Builder => $this->applyProductionDateFilters($batchQuery, $filters),
+                )
+                ->count(),
+        ];
 
         $ngStats = NgDetail::query()
             ->select('jenis_ng')

@@ -10,9 +10,18 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class Operator1Controller extends Controller
 {
+    private const JENIS_NG = [
+        'Benda Asing / Kotor',
+        'Komponen Tidak Lengkap',
+        'Produk Cacat / Patah / Bengkok',
+        'Dimensi Tidak Sesuai / Burry',
+        'Lainnya',
+    ];
+
     public function index(): View
     {
         $products = Product::orderBy('nama_produk')->get();
@@ -29,14 +38,27 @@ class Operator1Controller extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $jenisNg = $request->input('jenis_ng');
+        $qtyNg = $request->input('qty_ng');
+        $jenisNgRules = ['nullable', 'string', Rule::in(self::JENIS_NG)];
+        $qtyNgRules = ['nullable', 'integer', 'min:0'];
+
+        if (is_numeric($qtyNg) && (float) $qtyNg > 0) {
+            $jenisNgRules[] = 'required';
+        }
+
+        if (is_string($jenisNg) && trim($jenisNg) !== '') {
+            $qtyNgRules = ['required', 'integer', 'min:1'];
+        }
+
         $validated = $request->validate([
             'product_id' => ['required', 'exists:products,id'],
             'no_batch' => ['required', 'string', 'max:50', 'unique:blister_inserts,no_batch'],
             'tanggal_produksi' => ['required', 'date'],
             'operator_moulding' => ['required', 'string', 'max:255'],
             'qty_pass' => ['required', 'integer', 'min:1'],
-            'jenis_ng' => ['nullable', 'string', 'max:100'],
-            'qty_ng' => ['nullable', 'integer', 'min:0'],
+            'jenis_ng' => $jenisNgRules,
+            'qty_ng' => $qtyNgRules,
         ]);
 
         DB::transaction(function () use ($validated): void {
@@ -53,7 +75,7 @@ class Operator1Controller extends Controller
             if (($validated['qty_ng'] ?? 0) > 0) {
                 NgDetail::create([
                     'blister_insert_id' => $blister->id,
-                    'jenis_ng' => ($validated['jenis_ng'] ?? null) ?: 'NG Umum',
+                    'jenis_ng' => $validated['jenis_ng'],
                     'jumlah_ng' => $validated['qty_ng'],
                 ]);
             }

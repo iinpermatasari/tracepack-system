@@ -44,7 +44,7 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('Name One')
             ->assertSee('15/12/2026')
             ->assertSee('50 / 3.800 pcs')
-            ->assertSee('3.880')
+            ->assertSee('3.800')
             ->assertSee('class="nav-link active fw-semibold text-nipro"', false)
             ->assertSee('progress-bar bg-primary', false)
             ->assertSee('aria-valuenow="1"', false)
@@ -55,10 +55,10 @@ class SupervisorDashboardTest extends TestCase
                     && $batches->first()->relationLoaded('user'),
             )
             ->assertViewHas('summary', [
-                'batch_count' => 2,
-                'qty_pass' => 3880,
+                'batch_count' => 1,
+                'qty_pass' => 3800,
                 'qty_ng' => 2,
-                'box_count' => 2,
+                'box_count' => 1,
             ])
             ->assertViewHas(
                 'chartData',
@@ -117,8 +117,11 @@ class SupervisorDashboardTest extends TestCase
     {
         $supervisor = $this->createUser('supervisor');
         $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
         $inRangeBatch = $this->createBatch($operator, 'CHART-IN-RANGE', '2026-12-15', 800, 7, 'Product A');
         $outOfRangeBatch = $this->createBatch($operator, 'CHART-OUT-OF-RANGE', '2026-12-16', 2000, 20, 'Product B');
+        $this->createBox($packingOperator, $inRangeBatch, '2026-12-15', 50, 'OK');
+        $this->createBox($packingOperator, $outOfRangeBatch, '2026-12-16', 50, 'OK');
         NgDetail::create([
             'blister_insert_id' => $inRangeBatch->id,
             'jenis_ng' => 'Seal Bocor / Terbuka',
@@ -153,10 +156,12 @@ class SupervisorDashboardTest extends TestCase
                     'values' => [3, 4],
                 ],
             ]);
-        $response->assertViewHas(
-            'summary',
-            fn (array $summary): bool => $summary['qty_ng'] === 7,
-        )->assertViewHas(
+        $response->assertViewHas('summary', [
+            'batch_count' => 1,
+            'qty_pass' => 800,
+            'qty_ng' => 7,
+            'box_count' => 1,
+        ])->assertViewHas(
             'chartData',
             fn (array $chartData): bool => array_sum($chartData['ng']['values']) === 7,
         );
@@ -166,6 +171,7 @@ class SupervisorDashboardTest extends TestCase
             ->assertDontSee("yAxisID: 'y1'", false)
             ->assertSee('`OK: ${ok.toLocaleString(\'id-ID\')} pcs`', false)
             ->assertSee('`NG: ${ng.toLocaleString(\'id-ID\')} pcs (${ngPercentage}%)`', false)
+            ->assertSee('Sesuai rentang tanggal produksi')
             ->assertSee('beginAtZero: true', false)
             ->assertSee('callback: (value) => value.toLocaleString(\'id-ID\')', false)
             ->assertSee('borderRadius: 6', false)
@@ -223,15 +229,15 @@ class SupervisorDashboardTest extends TestCase
             $operator,
             'LOT-TRACE',
             '2026-12-15',
-            100,
-            2,
+            3800,
+            1250,
             '<script>alert(1)</script>',
         );
         $batch->update(['operator_moulding' => 'mOULDING PERSON']);
         NgDetail::create([
             'blister_insert_id' => $batch->id,
             'jenis_ng' => 'Seal Bocor / Terbuka',
-            'jumlah_ng' => 2,
+            'jumlah_ng' => 1250,
         ]);
         $this->createBox($packingOperator, $batch, '2026-12-16', 40, 'Rework');
 
@@ -247,11 +253,13 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('Moulding Person')
             ->assertSee('Name One')
             ->assertSee('Packing Operator')
+            ->assertSee('3.800 pcs')
+            ->assertSee('1.250 pcs')
             ->assertSee('Seal Bocor / Terbuka')
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertViewHas('packedPcs', 40)
-            ->assertViewHas('remainingPcs', 60)
+            ->assertViewHas('remainingPcs', 3760)
             ->assertViewHas(
                 'batch',
                 fn (BlisterInsert $batch): bool => $batch->relationLoaded('user')
