@@ -67,6 +67,50 @@ class SupervisorDashboardTest extends TestCase
             );
     }
 
+    public function test_supervisor_batch_pagination_is_bootstrap_styled_and_keeps_filters(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $filters = [
+            'q' => 'LOT-PAGINATED',
+            'from' => '2026-12-15',
+            'to' => '2026-12-15',
+            'status' => 'OK',
+        ];
+
+        for ($batchNumber = 1; $batchNumber <= 12; $batchNumber++) {
+            $batch = $this->createBatch(
+                $operator,
+                sprintf('LOT-PAGINATED-%02d', $batchNumber),
+                '2026-12-15',
+                200,
+            );
+            $this->createBox($packingOperator, $batch, '2026-12-15', 50, 'OK');
+        }
+
+        $response = $this->actingAs($supervisor)
+            ->get(route('supervisor.dashboard', $filters));
+
+        $response->assertOk()
+            ->assertSee('Showing 1 to 10 of 12 results')
+            ->assertSee('class="pagination"', false)
+            ->assertSee('class="page-item active"', false)
+            ->assertSee('.monitoring-pagination .page-item.active .page-link', false)
+            ->assertSee('background-color: #004397;', false)
+            ->assertViewHas(
+                'batches',
+                fn ($batches): bool => $batches->perPage() === 10
+                    && $batches->total() === 12
+                    && $batches->count() === 10
+                    && str_contains($batches->url(2), 'q=LOT-PAGINATED')
+                    && str_contains($batches->url(2), 'from=2026-12-15')
+                    && str_contains($batches->url(2), 'to=2026-12-15')
+                    && str_contains($batches->url(2), 'status=OK')
+                    && str_contains($batches->url(2), 'page=2'),
+            );
+    }
+
     public function test_supervisor_charts_group_results_and_apply_production_date_filters(): void
     {
         $supervisor = $this->createUser('supervisor');

@@ -13,6 +13,23 @@
             min-width: 70px;
         }
 
+        .monitoring-pagination .pagination {
+            margin-bottom: 0;
+        }
+
+        .monitoring-pagination .page-link {
+            color: #004397;
+        }
+
+        .monitoring-pagination .page-item.active .page-link {
+            background-color: #004397;
+            border-color: #004397;
+            color: #ffffff;
+        }
+
+        .monitoring-pagination .page-link:focus {
+            box-shadow: 0 0 0 0.25rem rgba(0, 67, 151, 0.25);
+        }
     </style>
 @endpush
 
@@ -140,13 +157,13 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light small text-secondary">
                     <tr>
-                        <th class="ps-3">Batch / produk</th>
-                        <th>Tanggal produksi</th>
-                        <th>Operator (Moulding &amp; Blister)</th>
-                        <th class="text-end">OK / NG</th>
-                        <th class="text-end pe-3">Packing</th>
-                        <th class="ps-3">Status box</th>
-                        <th class="text-end pe-3">Detail</th>
+                        <th class="ps-3 py-2">Batch / produk</th>
+                        <th class="py-2">Tanggal produksi</th>
+                        <th class="py-2">Operator (Moulding &amp; Blister)</th>
+                        <th class="text-end py-2">OK / NG</th>
+                        <th class="text-end pe-3 py-2">Packing</th>
+                        <th class="ps-3 py-2">Status box</th>
+                        <th class="text-end pe-3 py-2">Detail</th>
                     </tr>
                 </thead>
                 <tbody class="small">
@@ -158,12 +175,12 @@
                                 : 0;
                         @endphp
                         <tr>
-                            <td class="ps-3">
+                            <td class="ps-3 py-2">
                                 <div class="fw-semibold text-nipro">{{ $batch->no_batch }}</div>
                                 <div class="text-muted">{{ $batch->product->nama_produk }}</div>
                             </td>
-                            <td>{{ \Carbon\Carbon::parse($batch->tanggal_produksi)->format('d/m/Y') }}</td>
-                            <td>
+                            <td class="py-2">{{ \Carbon\Carbon::parse($batch->tanggal_produksi)->format('d/m/Y') }}</td>
+                            <td class="py-2">
                                 <div class="mb-1">
                                     <span class="badge bg-light text-dark border operator-role-label">Moulding:</span>
                                     <span>{{ ucwords(strtolower($batch->operator_moulding)) }}</span>
@@ -173,14 +190,14 @@
                                     <span>{{ ucwords(strtolower($batch->user->name)) }}</span>
                                 </div>
                             </td>
-                            <td class="text-end">
+                            <td class="text-end py-2">
                                 <span class="text-success fw-semibold">{{ number_format($batch->qty_pass, 0, ',', '.') }}</span>
                                 <span class="text-muted">/</span>
                                 <span class="{{ $batch->qty_ng > 0 ? 'text-danger fw-semibold' : 'text-muted' }}">
                                     {{ number_format($batch->qty_ng, 0, ',', '.') }}
                                 </span>
                             </td>
-                            <td class="pe-3">
+                            <td class="pe-3 py-2">
                                 <div class="small fw-semibold">{{ number_format($packedPcs, 0, ',', '.') }} / {{ number_format($batch->qty_pass, 0, ',', '.') }} pcs</div>
                                 <div class="progress mt-1" role="progressbar"
                                      aria-label="Progress packing batch {{ $batch->no_batch }}"
@@ -190,7 +207,7 @@
                                          style="width: {{ $packingProgress }}%"></div>
                                 </div>
                             </td>
-                            <td class="ps-3">
+                            <td class="ps-3 py-2">
                                 <div>{{ number_format($batch->boxes_count, 0, ',', '.') }} box</div>
                                 @if ($batch->boxes_count > 0)
                                     @if ($batch->ok_boxes_count > 0)
@@ -203,7 +220,7 @@
                                     <span class="text-muted">Belum dipacking</span>
                                 @endif
                             </td>
-                            <td class="text-end pe-3">
+                            <td class="text-end pe-3 py-2">
                                 <a href="{{ route('supervisor.batches.show', $batch) }}"
                                    class="btn btn-sm btn-outline-primary">
                                     Lihat trace
@@ -228,8 +245,13 @@
         </div>
 
         @if ($batches->hasPages())
-            <div class="card-footer bg-white">
-                {{ $batches->links() }}
+            <div class="px-3 py-3 border-top bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="small text-muted">
+                    Showing {{ $batches->firstItem() }} to {{ $batches->lastItem() }} of {{ $batches->total() }} results
+                </span>
+                <div class="monitoring-pagination">
+                    {{ $batches->links() }}
+                </div>
             </div>
         @endif
     </section>

@@ -32,7 +32,7 @@ class SupervisorController extends Controller
             ->withSum('boxes', 'total_pcs_box')
             ->orderByDesc('tanggal_produksi')
             ->orderByDesc('id')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         $summary = [
