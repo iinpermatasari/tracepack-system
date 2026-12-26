@@ -117,11 +117,125 @@ class SupervisorController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $filters = $this->validatedFilters($request);
+
+        if ($request->boolean('detail')) {
+            $batchNumber = trim($filters['q'] ?? '');
+            $batch = BlisterInsert::query()
+                ->where('no_batch', $batchNumber)
+                ->firstOrFail();
+
+            return $this->exportBatchCsv($batch);
+        }
+
+        return $this->exportBatchRecapCsv($filters);
+    }
+
+    /**
+     * @param  array{q?: string|null, from?: string|null, to?: string|null, status?: string|null}  $filters
+     */
+    private function exportBatchRecapCsv(array $filters): StreamedResponse
+    {
         $batches = $this->filteredBatches($filters)
-            ->with(['product:id,nama_produk', 'boxes.user:id,name'])
+            ->with(['product:id,nama_produk', 'user:id,name'])
+            ->withCount([
+                'boxes',
+                'boxes as ok_boxes_count' => function (Builder $query): void {
+                    $query->where('status_box', 'OK');
+                },
+                'boxes as rework_boxes_count' => function (Builder $query): void {
+                    $query->where('status_box', 'Rework');
+                },
+            ])
+            ->withSum('boxes', 'total_pcs_box')
             ->lazyById(200);
 
-        return response()->streamDownload(function () use ($batches): void {
+        return $this->streamCsv(function (mixed $output) use ($batches): void {
+            $this->writeCsvRow($output, [
+                'Batch',
+                'Produk',
+                'Tanggal Produksi',
+                'Operator Moulding',
+                'Operator Blister',
+                'Qty OK',
+                'Qty NG',
+                'Total Box',
+                'Total Pcs Packed',
+                'Sisa Pcs',
+                'Box OK',
+                'Box Rework',
+            ]);
+
+            foreach ($batches as $batch) {
+                $packedPcs = (int) ($batch->boxes_sum_total_pcs_box ?? 0);
+
+                $this->writeCsvRow($output, [
+                    $batch->no_batch,
+                    $batch->product->nama_produk,
+                    $batch->tanggal_produksi,
+                    ucwords(strtolower($batch->operator_moulding)),
+                    ucwords(strtolower($batch->user->name)),
+                    $batch->qty_pass,
+                    $batch->qty_ng,
+                    $batch->boxes_count,
+                    $packedPcs,
+                    max(0, (int) $batch->qty_pass - $packedPcs),
+                    $batch->ok_boxes_count,
+                    $batch->rework_boxes_count,
+                ]);
+            }
+        }, 'tracepack-rekap-semua-batch-'.now()->format('Ymd').'.csv');
+    }
+
+    private function exportBatchCsv(BlisterInsert $batch): StreamedResponse
+    {
+        $batch->load(['product:id,nama_produk', 'user:id,name']);
+        $boxes = $batch->boxes()
+            ->with('user:id,name')
+            ->lazyById(200);
+        $filenameBatchNumber = preg_replace('/[^A-Za-z0-9_-]+/', '-', $batch->no_batch) ?? '';
+        $filenameBatchNumber = trim($filenameBatchNumber, '-_');
+
+        if ($filenameBatchNumber === '') {
+            $filenameBatchNumber = 'batch-'.$batch->getKey();
+        }
+
+        return $this->streamCsv(function (mixed $output) use ($batch, $boxes): void {
+            $this->writeCsvRow($output, [
+                'Batch',
+                'Produk',
+                'Tanggal Produksi',
+                'Operator Moulding',
+                'Operator Blister',
+                'ID Box',
+                'Tanggal Packing',
+                'Qty Per Box',
+                'Status Box',
+                'Operator Packing',
+            ]);
+
+            foreach ($boxes as $box) {
+                $this->writeCsvRow($output, [
+                    $batch->no_batch,
+                    $batch->product->nama_produk,
+                    $batch->tanggal_produksi,
+                    ucwords(strtolower($batch->operator_moulding)),
+                    ucwords(strtolower($batch->user->name)),
+                    $box->id,
+                    $box->tanggal_packing->toDateString(),
+                    $box->total_pcs_box,
+                    $box->status_box,
+                    ucwords(strtolower($box->user->name)),
+                ]);
+            }
+        }, 'tracepack-batch-'.$filenameBatchNumber.'-'.now()->format('Ymd').'.csv');
+    }
+
+    /**
+     * @param  callable(resource): void  $writeCsv
+     */
+    private function streamCsv(callable $writeCsv, string $filename): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($writeCsv): void {
             $output = fopen('php://output', 'wb');
 
             if ($output === false) {
@@ -129,59 +243,11 @@ class SupervisorController extends Controller
             }
 
             try {
-                fputcsv($output, [
-                    'Batch',
-                    'Produk',
-                    'Tanggal produksi',
-                    'Operator moulding',
-                    'Qty OK',
-                    'Qty NG',
-                    'ID box',
-                    'Tanggal packing',
-                    'Qty per box',
-                    'Status box',
-                    'Operator packing',
-                ], ',', '"', '\\');
-
-                foreach ($batches as $batch) {
-                    if ($batch->boxes->isEmpty()) {
-                        $this->writeCsvRow($output, [
-                            $batch->no_batch,
-                            $batch->product->nama_produk,
-                            $batch->tanggal_produksi,
-                            $batch->operator_moulding,
-                            $batch->qty_pass,
-                            $batch->qty_ng,
-                            '',
-                            '',
-                            '',
-                            '',
-                            '',
-                        ]);
-
-                        continue;
-                    }
-
-                    foreach ($batch->boxes as $box) {
-                        $this->writeCsvRow($output, [
-                            $batch->no_batch,
-                            $batch->product->nama_produk,
-                            $batch->tanggal_produksi,
-                            $batch->operator_moulding,
-                            $batch->qty_pass,
-                            $batch->qty_ng,
-                            $box->id,
-                            $box->tanggal_packing->toDateString(),
-                            $box->total_pcs_box,
-                            $box->status_box,
-                            $box->user->name,
-                        ]);
-                    }
-                }
+                $writeCsv($output);
             } finally {
                 fclose($output);
             }
-        }, 'tracepack-supervisor-'.now()->format('Ymd').'.csv', [
+        }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }

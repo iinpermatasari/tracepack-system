@@ -243,6 +243,7 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('Tahap 1: Moulding')
             ->assertSee('Tahap 2: Blister Insert')
             ->assertSee('Tahap 3: Packing')
+            ->assertSee('detail=1', false)
             ->assertSee('Moulding Person')
             ->assertSee('Name One')
             ->assertSee('Packing Operator')
@@ -259,26 +260,55 @@ class SupervisorDashboardTest extends TestCase
             );
     }
 
-    public function test_supervisor_can_export_a_filtered_streamed_csv_safely(): void
+    public function test_supervisor_can_export_a_filtered_batch_recap_csv_safely(): void
     {
         $this->travelTo('2026-12-20 12:00:00');
         $supervisor = $this->createUser('supervisor');
         $operator = $this->createUser('operator_1');
         $packingOperator = $this->createUser('operator_2');
+        $operator->update(['name' => 'aNDI bUDI']);
+        $packingOperator->update(['name' => 'pACKING operator']);
         $batchWithoutBox = $this->createBatch($operator, 'CSV-EMPTY', '2026-12-15', 60, 2);
         $batchWithoutBox->update(['operator_moulding' => '=1+1']);
         $batchWithBox = $this->createBatch($operator, 'CSV-BOX', '2026-12-16', 70);
+        $batchWithBox->update(['operator_moulding' => 'mOULDING person']);
         $this->createBox($packingOperator, $batchWithBox, '2026-12-16', 50, 'Rework');
+        $this->createBox($packingOperator, $batchWithBox, '2026-12-17', 15, 'OK');
         $this->createBatch($operator, 'EXCLUDED', '2026-12-16', 30);
 
         $response = $this->actingAs($supervisor)->get(route('supervisor.report', ['q' => 'CSV-']));
 
         $response->assertStreamed()
-            ->assertDownload('tracepack-supervisor-20261220.csv')
+            ->assertDownload('tracepack-rekap-semua-batch-20261220.csv')
             ->assertStreamedContent(
-                "Batch,Produk,\"Tanggal produksi\",\"Operator moulding\",\"Qty OK\",\"Qty NG\",\"ID box\",\"Tanggal packing\",\"Qty per box\",\"Status box\",\"Operator packing\"\n"
-                ."CSV-EMPTY,\"AVF Needle 16G\",2026-12-15,'=1+1,60,2,,,,,\n"
-                .'CSV-BOX,"AVF Needle 16G",2026-12-16,"Operator operator_1",70,0,1,2026-12-16,50,Rework,"Operator operator_2"'."\n",
+                "Batch,Produk,\"Tanggal Produksi\",\"Operator Moulding\",\"Operator Blister\",\"Qty OK\",\"Qty NG\",\"Total Box\",\"Total Pcs Packed\",\"Sisa Pcs\",\"Box OK\",\"Box Rework\"\n"
+                ."CSV-EMPTY,\"AVF Needle 16G\",2026-12-15,'=1+1,\"Andi Budi\",60,2,0,0,60,0,0\n"
+                .'CSV-BOX,"AVF Needle 16G",2026-12-16,"Moulding Person","Andi Budi",70,0,2,65,5,1,1'."\n",
+            );
+    }
+
+    public function test_supervisor_can_export_a_batch_as_box_level_traceability(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $packingOperator = $this->createUser('operator_2');
+        $operator->update(['name' => 'aNDI bUDI']);
+        $packingOperator->update(['name' => 'pACKING operator']);
+        $batch = $this->createBatch($operator, 'CSV-DETAIL', '2026-12-15', 100, 5);
+        $batch->update(['operator_moulding' => 'mOULDING PERSON']);
+        $okBox = $this->createBox($packingOperator, $batch, '2026-12-16', 50, 'OK');
+        $reworkBox = $this->createBox($packingOperator, $batch, '2026-12-17', 25, 'Rework');
+
+        $response = $this->actingAs($supervisor)
+            ->get(route('supervisor.report', ['q' => 'CSV-DETAIL', 'detail' => 1]));
+
+        $response->assertStreamed()
+            ->assertDownload('tracepack-batch-CSV-DETAIL-20261220.csv')
+            ->assertStreamedContent(
+                "Batch,Produk,\"Tanggal Produksi\",\"Operator Moulding\",\"Operator Blister\",\"ID Box\",\"Tanggal Packing\",\"Qty Per Box\",\"Status Box\",\"Operator Packing\"\n"
+                .'CSV-DETAIL,"AVF Needle 16G",2026-12-15,"Moulding Person","Andi Budi",'.$okBox->id.',2026-12-16,50,OK,"Packing Operator"'."\n"
+                .'CSV-DETAIL,"AVF Needle 16G",2026-12-15,"Moulding Person","Andi Budi",'.$reworkBox->id.',2026-12-17,25,Rework,"Packing Operator"'."\n",
             );
     }
 

@@ -53,7 +53,7 @@
             <h4 class="fw-bold text-nipro mt-2 mb-1">Trace batch {{ $batch->no_batch }}</h4>
             <p class="text-muted mb-0">{{ $batch->product->nama_produk }} · {{ $batch->product->jenis_blister }}</p>
         </div>
-        <a href="{{ route('supervisor.report', ['q' => $batch->no_batch]) }}" class="btn btn-outline-primary">
+        <a href="{{ route('supervisor.report', ['q' => $batch->no_batch, 'detail' => 1]) }}" class="btn btn-outline-primary">
             <i class="bi bi-download me-1"></i> Unduh laporan batch
         </a>
     </div>

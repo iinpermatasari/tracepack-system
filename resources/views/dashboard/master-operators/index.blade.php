@@ -64,7 +64,7 @@
                                     </button>
                                     <form action="{{ route('supervisor.operators.destroy', $operator) }}"
                                           method="POST"
-                                          onsubmit="return confirm('Yakin ingin menghapus akun operator ini?')">
+                                          onsubmit="return confirm('Yakin ingin menghapus akun pengguna ini?')">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
