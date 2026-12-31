@@ -38,3 +38,48 @@ cd tracepack-system
 composer install
 cp .env.example .env        # Windows: copy .env.example .env
 php artisan key:generate
+```
+
+Buat database `tracepack`, lalu sesuaikan file `.env`:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=tracepack
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Isi database dengan data demo, lalu jalankan aplikasi:
+
+```bash
+php artisan migrate --seed
+php artisan serve
+```
+
+Buka `http://127.0.0.1:8000`.
+
+> Untuk mengulang dari awal, gunakan `php artisan migrate:fresh --seed` *(semua data akan terhapus)*.
+
+---
+
+## Akun Demo
+
+Password semua akun: **`password123`**
+
+| Role | Username |
+| :--- | :--- |
+| **Operator 1** | `operator1`, `rizki.blister` |
+| **Operator 2** | `operator2`, `dedi.packing` |
+| **Supervisor** | `supervisor` |
+
+> *Hanya untuk demo. Ganti password sebelum dipakai di lingkungan produksi.*
+
+---
+
+## Pengujian
+
+```bash
+php artisan test --compact
+```
