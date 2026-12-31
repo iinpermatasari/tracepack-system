@@ -14,6 +14,26 @@ class Operator1BlisterStoreTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_dashboard_displays_indonesian_dates_and_uses_a_native_date_input(): void
+    {
+        $this->travelTo('2026-12-31 16:00:00');
+        $user = User::unguarded(fn (): User => User::create([
+            'name' => 'Budi Santoso',
+            'username' => 'operator1',
+            'email' => 'operator1@example.com',
+            'password' => 'password123',
+            'role' => 'operator_1',
+        ]));
+
+        $response = $this->actingAs($user)
+            ->get(route('operator1.dashboard'))
+            ->assertOk();
+
+        $response->assertSee('Kamis, 31 Desember 2026')
+            ->assertSee('<input type="date"', false)
+            ->assertSee('value="2026-12-31"', false);
+    }
+
     public function test_it_stores_blister_and_ng_details_with_database_column_names(): void
     {
         $user = User::unguarded(fn (): User => User::create([
