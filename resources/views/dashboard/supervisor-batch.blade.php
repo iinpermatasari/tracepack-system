@@ -126,6 +126,20 @@
                         · {{ number_format($remainingPcs, 0, ',', '.') }} pcs tersisa
                     </span>
                 </div>
+                <div class="card-body border-bottom d-flex flex-wrap gap-4" role="group" aria-label="Ringkasan status box">
+                    <dl class="mb-0">
+                        <dt class="small text-muted fw-normal">Box OK</dt>
+                        <dd class="mb-0">
+                            <span class="badge text-bg-success">{{ number_format($okBoxCount, 0, ',', '.') }}</span>
+                        </dd>
+                    </dl>
+                    <dl class="mb-0">
+                        <dt class="small text-muted fw-normal">Box Rework</dt>
+                        <dd class="mb-0">
+                            <span class="badge text-bg-warning">{{ number_format($reworkBoxCount, 0, ',', '.') }}</span>
+                        </dd>
+                    </dl>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light small text-secondary">

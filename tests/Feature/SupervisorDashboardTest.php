@@ -240,6 +240,8 @@ class SupervisorDashboardTest extends TestCase
             'jumlah_ng' => 1250,
         ]);
         $this->createBox($packingOperator, $batch, '2026-12-16', 40, 'Rework');
+        $this->createBox($packingOperator, $batch, '2026-12-16', 50, 'OK');
+        $this->createBox($packingOperator, $batch, '2026-12-16', 50, 'OK');
 
         $response = $this->actingAs($supervisor)
             ->get(route('supervisor.batches.show', $batch));
@@ -256,16 +258,40 @@ class SupervisorDashboardTest extends TestCase
             ->assertSee('3.800 pcs')
             ->assertSee('1.250 pcs')
             ->assertSee('Seal Bocor / Terbuka')
+            ->assertSee('Ringkasan status box')
+            ->assertSee('Box OK')
+            ->assertSee('Box Rework')
+            ->assertSee('<span class="badge text-bg-success">2</span>', false)
+            ->assertSee('<span class="badge text-bg-warning">1</span>', false)
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
             ->assertDontSee('<script>alert(1)</script>', false)
-            ->assertViewHas('packedPcs', 40)
-            ->assertViewHas('remainingPcs', 3760)
+            ->assertViewHas('packedPcs', 140)
+            ->assertViewHas('remainingPcs', 3660)
+            ->assertViewHas('okBoxCount', 2)
+            ->assertViewHas('reworkBoxCount', 1)
             ->assertViewHas(
                 'batch',
                 fn (BlisterInsert $batch): bool => $batch->relationLoaded('user')
                     && $batch->relationLoaded('boxes')
                     && $batch->boxes->every(fn (Box $box): bool => $box->relationLoaded('user')),
             );
+    }
+
+    public function test_supervisor_trace_shows_zero_box_status_counts_when_no_boxes_are_recorded(): void
+    {
+        $supervisor = $this->createUser('supervisor');
+        $operator = $this->createUser('operator_1');
+        $batch = $this->createBatch($operator, 'LOT-EMPTY', '2026-12-15', 3800);
+
+        $response = $this->actingAs($supervisor)
+            ->get(route('supervisor.batches.show', $batch));
+
+        $response->assertOk()
+            ->assertSee('Ringkasan status box')
+            ->assertSee('<span class="badge text-bg-success">0</span>', false)
+            ->assertSee('<span class="badge text-bg-warning">0</span>', false)
+            ->assertViewHas('okBoxCount', 0)
+            ->assertViewHas('reworkBoxCount', 0);
     }
 
     public function test_supervisor_can_export_a_filtered_batch_recap_csv_safely(): void

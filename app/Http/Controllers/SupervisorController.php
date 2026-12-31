@@ -116,11 +116,14 @@ class SupervisorController extends Controller
     {
         $batch->load(['product', 'user', 'ngDetails', 'boxes.user']);
         $packedPcs = $batch->boxes->sum('total_pcs_box');
+        $boxStatusCounts = $batch->boxes->countBy('status_box');
 
         return view('dashboard.supervisor-batch', [
             'batch' => $batch,
             'packedPcs' => $packedPcs,
             'remainingPcs' => max(0, $batch->qty_pass - $packedPcs),
+            'okBoxCount' => $boxStatusCounts->get('OK', 0),
+            'reworkBoxCount' => $boxStatusCounts->get('Rework', 0),
         ]);
     }
 
